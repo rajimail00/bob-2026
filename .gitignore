@@ -11,6 +11,9 @@ coverage/
 .tamagui/
 apps/mobile/assets/old/
 
+# Local Android release-signing credentials
+apps/mobile/android/keystore.properties
+
 # Generated Next.js and TypeScript files
 apps/admin/.next/
 *.tsbuildinfo
