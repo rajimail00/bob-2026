@@ -9,9 +9,9 @@ import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Screen } from "@/components/ui/Screen";
 import { Text } from "@/components/ui/Text";
-import { getApiErrorMessage } from "@/lib/apiClient";
+import { getApiErrorId, getApiErrorMessage } from "@/lib/apiClient";
 import type { AuthStackParamList } from "@/navigation/types";
-import { useLogin } from "../hooks/useAuthMutations";
+import { useLogin, useResendCode } from "../hooks/useAuthMutations";
 import { loginSchema, type LoginFormValues } from "../validation/auth.schema";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Login">;
@@ -19,6 +19,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, "Login">;
 export function LoginScreen({ navigation }: Props) {
   const { t } = useTranslation();
   const login = useLogin();
+  const resendCode = useResendCode();
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
@@ -33,6 +34,16 @@ export function LoginScreen({ navigation }: Props) {
       await login.mutateAsync(values);
       // RootNavigator reacts to the token/user in the store and swaps stacks automatically.
     } catch (error) {
+      if (getApiErrorId(error) === "EMAIL_NOT_VERIFIED") {
+        // Password already matched; resend a fresh OTP and route directly to verification.
+        try {
+          await resendCode.mutateAsync(values.email);
+        } catch {
+          // Even if resend hits a rate limit, let the user enter an existing valid code.
+        }
+        navigation.navigate("VerifyEmail", { email: values.email });
+        return;
+      }
       setSubmitError(getApiErrorMessage(error, t("common.genericError")));
     }
   });
@@ -89,7 +100,7 @@ export function LoginScreen({ navigation }: Props) {
           </Text>
         ) : null}
 
-        <Button onPress={onSubmit} loading={isSubmitting || login.isPending} fullWidth>
+        <Button onPress={onSubmit} loading={isSubmitting || login.isPending || resendCode.isPending} fullWidth>
           {t("common.continue")}
         </Button>
 

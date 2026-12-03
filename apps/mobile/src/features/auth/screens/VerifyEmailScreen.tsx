@@ -40,9 +40,14 @@ export function VerifyEmailScreen({ route }: Props) {
   });
 
   const onResend = async () => {
+    setSubmitError(null);
     setResendConfirmed(false);
-    await resendCode.mutateAsync(email);
-    setResendConfirmed(true);
+    try {
+      await resendCode.mutateAsync(email);
+      setResendConfirmed(true);
+    } catch (error) {
+      setSubmitError(getApiErrorMessage(error, t("common.genericError")));
+    }
   };
 
   return (

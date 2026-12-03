@@ -31,6 +31,14 @@ function generateVerificationCode(): string {
   return crypto.randomInt(0, 1_000_000).toString().padStart(6, "0");
 }
 
+async function issueVerificationCode(user: UserDocument) {
+  const code = generateVerificationCode();
+  user.emailVerificationCodeHash = await bcrypt.hash(code, SALT_ROUNDS);
+  user.emailVerificationExpiresAt = new Date(Date.now() + VERIFICATION_CODE_TTL_MS);
+  await authRepository.save(user);
+  await sendVerificationEmail(user.email, code, user.locale);
+}
+
 function issueTokenPair(user: UserDocument) {
   const accessToken = signAccessToken({ sub: user.id, role: user.role });
   const refreshToken = signRefreshToken({ sub: user.id, tokenVersion: user.refreshTokenVersion ?? 0 });
@@ -39,9 +47,18 @@ function issueTokenPair(user: UserDocument) {
 
 export const authService = {
   async register(input: RegisterInput) {
-    const existing = await authRepository.findByEmail(input.email);
+    const existing = await authRepository.findByEmail(input.email, true);
     if (existing) {
-      throw AppError.conflict("An account with this email already exists.", "EMAIL_EXISTS");
+      // Allow re-registering an active, unverified account so interrupted signups can resume OTP verification.
+      if (existing.isEmailVerified || existing.status !== "active") {
+        throw AppError.conflict("An account with this email already exists.", "EMAIL_EXISTS");
+      }
+
+      existing.passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
+      existing.locale = input.locale;
+      await issueVerificationCode(existing);
+
+      return { userId: existing.id, email: existing.email };
     }
 
     const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
@@ -51,12 +68,7 @@ export const authService = {
       locale: input.locale,
     });
 
-    const code = generateVerificationCode();
-    user.emailVerificationCodeHash = await bcrypt.hash(code, SALT_ROUNDS);
-    user.emailVerificationExpiresAt = new Date(Date.now() + VERIFICATION_CODE_TTL_MS);
-    await authRepository.save(user);
-
-    await sendVerificationEmail(user.email, code, user.locale);
+    await issueVerificationCode(user);
 
     return { userId: user.id, email: user.email };
   },
@@ -90,11 +102,7 @@ export const authService = {
     if (!user) throw AppError.notFound("No account found for this email.");
     if (user.isEmailVerified) throw AppError.conflict("This email is already verified.");
 
-    const code = generateVerificationCode();
-    user.emailVerificationCodeHash = await bcrypt.hash(code, SALT_ROUNDS);
-    user.emailVerificationExpiresAt = new Date(Date.now() + VERIFICATION_CODE_TTL_MS);
-    await authRepository.save(user);
-    await sendVerificationEmail(user.email, code, user.locale);
+    await issueVerificationCode(user);
   },
 
   async login(input: LoginInput) {

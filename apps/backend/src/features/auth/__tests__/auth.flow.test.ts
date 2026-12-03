@@ -39,6 +39,35 @@ describe("auth flow", () => {
 
     const earlyLogin = await request(app).post("/api/v1/auth/login").send({ email, password: "correct-horse-1" });
     expect(earlyLogin.status).toBe(403);
+    expect(earlyLogin.body.error.errorId).toBe("EMAIL_NOT_VERIFIED");
+  });
+
+  it("resends a fresh verification code when re-registering an unverified account", async () => {
+    const email = "interrupted-signup@example.com";
+    const firstCode = await registerAndGetCode(email);
+    expect(firstCode).toMatch(/^\d{6}$/);
+
+    const retry = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ email, password: "updated-horse-2", locale: "fr" });
+    expect(retry.status).toBe(201);
+    expect(retry.body.email).toBe(email);
+
+    const secondCode = sentCodes[email];
+    expect(secondCode).toMatch(/^\d{6}$/);
+
+    // Verify with the latest issued code and confirm login works with the updated password.
+    const verifyRes = await request(app)
+      .post("/api/v1/auth/verify-email")
+      .send({ email, code: secondCode });
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.body.user.isEmailVerified).toBe(true);
+    expect(verifyRes.body.user.locale).toBe("fr");
+
+    const loginRes = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email, password: "updated-horse-2" });
+    expect(loginRes.status).toBe(200);
   });
 
   it("completes register -> verify -> login -> me -> refresh -> logout", async () => {
@@ -84,7 +113,8 @@ describe("auth flow", () => {
 
   it("rejects duplicate registration", async () => {
     const email = "dup@example.com";
-    await request(app).post("/api/v1/auth/register").send({ email, password: "correct-horse-1" });
+    const code = await registerAndGetCode(email);
+    await request(app).post("/api/v1/auth/verify-email").send({ email, code });
     const second = await request(app).post("/api/v1/auth/register").send({ email, password: "another-pass-1" });
     expect(second.status).toBe(409);
     expect(second.body.error.code).toBe("CONFLICT");
@@ -243,7 +273,8 @@ describe("auth flow", () => {
 
   it("returns stable error identifiers without removing legacy fields", async () => {
     const email = "stable-error@example.com";
-    await registerAndGetCode(email);
+    const code = await registerAndGetCode(email);
+    await request(app).post("/api/v1/auth/verify-email").send({ email, code });
 
     const duplicate = await request(app)
       .post("/api/v1/auth/register")

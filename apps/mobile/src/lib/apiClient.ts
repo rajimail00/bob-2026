@@ -63,14 +63,17 @@ export interface ApiErrorBody {
   error: { code: string; errorId?: string; message: string; details?: unknown };
 }
 
+export function getApiErrorId(error: unknown): string | undefined {
+  if (!axios.isAxiosError(error)) return undefined;
+  const body = error.response?.data as ApiErrorBody | undefined;
+  return body?.error?.errorId;
+}
+
 export function getApiErrorMessage(error: unknown, fallback: string): string {
-  if (axios.isAxiosError(error)) {
-    const body = error.response?.data as ApiErrorBody | undefined;
-    const errorId = body?.error?.errorId;
-    if (errorId) {
-      const translationKey = `apiErrors.${errorId}`;
-      if (i18n.exists(translationKey)) return i18n.t(translationKey);
-    }
+  const errorId = getApiErrorId(error);
+  if (errorId) {
+    const translationKey = `apiErrors.${errorId}`;
+    if (i18n.exists(translationKey)) return i18n.t(translationKey);
   }
   return fallback;
 }
