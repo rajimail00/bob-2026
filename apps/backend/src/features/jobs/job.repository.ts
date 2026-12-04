@@ -12,7 +12,7 @@ export type JobEditableUpdates = Omit<UpdateJobInput, "location"> & {
 };
 
 export const jobRepository = {
-  async list(query: ListJobsQuery, excludeClientId?: string) {
+  async list(query: ListJobsQuery, excludeClientId?: string, allowedCategoryIds?: string[]) {
     const filter: Record<string, unknown> = {
       status: "active",
       moderationStatus: { $nin: ["pending", "rejected", "suspended"] },
@@ -22,9 +22,25 @@ export const jobRepository = {
 
     if (excludeClientId) filter.clientId = { $ne: excludeClientId };
 
-    if (query.categoryId) {
-      const ids = query.categoryId.split(",").filter(Boolean);
-      filter.categoryId = ids.length > 1 ? { $in: ids } : ids[0];
+    const requestedCategoryIds = query.categoryId
+      ? query.categoryId.split(",").filter(Boolean)
+      : undefined;
+
+    if (allowedCategoryIds !== undefined) {
+      const allowedSet = new Set(allowedCategoryIds);
+      const effectiveCategoryIds = requestedCategoryIds
+        ? requestedCategoryIds.filter((id) => allowedSet.has(id))
+        : allowedCategoryIds;
+
+      if (effectiveCategoryIds.length === 0) {
+        return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
+      }
+
+      filter.categoryId =
+        effectiveCategoryIds.length > 1 ? { $in: effectiveCategoryIds } : effectiveCategoryIds[0];
+    } else if (requestedCategoryIds && requestedCategoryIds.length > 0) {
+      filter.categoryId =
+        requestedCategoryIds.length > 1 ? { $in: requestedCategoryIds } : requestedCategoryIds[0];
     }
     if (query.peopleNeeded) filter.peopleNeeded = { $gte: query.peopleNeeded };
     if (query.minBudget !== undefined || query.maxBudget !== undefined) {

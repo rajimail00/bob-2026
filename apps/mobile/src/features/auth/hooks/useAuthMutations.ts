@@ -109,6 +109,7 @@ export function useCompleteWorkerProfile() {
     onSuccess: async (user) => {
       setUser(user);
       await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      await queryClient.invalidateQueries({ queryKey: ["jobs"] });
     },
   });
 }

@@ -91,6 +91,88 @@ describe("jobs", () => {
     expect(farListRes.body.total).toBe(0);
   });
 
+  it("restricts job search results to a worker profile's selected categories", async () => {
+    const plumbing = await CategoryModel.create({
+      slug: "plumbing",
+      icon: "wrench",
+      name: { en: "Plumbing", de: "Sanitaer", es: "Fontaneria", fr: "Plomberie" },
+      order: 1,
+    });
+
+    const client = await createVerifiedClient("category-client@example.com");
+    const worker = await createVerifiedClient("category-worker@example.com");
+
+    await request(app)
+      .post("/api/v1/auth/worker-profile")
+      .set("Authorization", `Bearer ${worker.accessToken}`)
+      .send({ categories: [categoryId], serviceHours: "standard" });
+
+    const cleaningJob = await request(app)
+      .post("/api/v1/jobs")
+      .set("Authorization", `Bearer ${client.accessToken}`)
+      .send({
+        categoryId,
+        title: "Clean kitchen",
+        location: { lng: 13.405, lat: 52.52 },
+        address: "Berlin",
+        date: new Date(Date.now() + 3_600_000).toISOString(),
+        budget: 90,
+      });
+    expect(cleaningJob.status).toBe(201);
+
+    const plumbingJob = await request(app)
+      .post("/api/v1/jobs")
+      .set("Authorization", `Bearer ${client.accessToken}`)
+      .send({
+        categoryId: plumbing.id,
+        title: "Fix sink leak",
+        location: { lng: 13.405, lat: 52.52 },
+        address: "Berlin",
+        date: new Date(Date.now() + 3_600_000).toISOString(),
+        budget: 140,
+      });
+    expect(plumbingJob.status).toBe(201);
+
+    // Default search without explicit categoryId only returns the worker's selected category.
+    const defaultList = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${worker.accessToken}`)
+      .query({ lng: 13.4, lat: 52.5, radiusKm: 18 });
+    expect(defaultList.status).toBe(200);
+    expect(defaultList.body.total).toBe(1);
+    expect(defaultList.body.items[0].title).toBe("Clean kitchen");
+
+    // Requesting a category outside the worker's profile returns no jobs.
+    const disallowedFilter = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${worker.accessToken}`)
+      .query({ categoryId: plumbing.id });
+    expect(disallowedFilter.status).toBe(200);
+    expect(disallowedFilter.body.total).toBe(0);
+    expect(disallowedFilter.body.items).toEqual([]);
+
+    // Mixed category filters intersect with the worker's selected categories.
+    const mixedFilter = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${worker.accessToken}`)
+      .query({ categoryId: `${categoryId},${plumbing.id}` });
+    expect(mixedFilter.status).toBe(200);
+    expect(mixedFilter.body.total).toBe(1);
+    expect(mixedFilter.body.items[0].title).toBe("Clean kitchen");
+
+    // Legacy slug-based worker profile categories are also resolved and enforced.
+    await UserModel.findByIdAndUpdate(worker.userId, {
+      "workerProfile.categories": ["plumbing"],
+    });
+    const slugBasedList = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${worker.accessToken}`)
+      .query({ lng: 13.4, lat: 52.5, radiusKm: 18 });
+    expect(slugBasedList.status).toBe(200);
+    expect(slugBasedList.body.total).toBe(1);
+    expect(slugBasedList.body.items[0].title).toBe("Fix sink leak");
+  });
+
   it("rejects job creation with an invalid payload", async () => {
     const { accessToken } = await createVerifiedClient("client2@example.com");
     const res = await request(app)

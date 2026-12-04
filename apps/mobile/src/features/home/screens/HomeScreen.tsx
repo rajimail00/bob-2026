@@ -24,6 +24,11 @@ import { JobCard } from "../components/JobCard";
 import { JobFilterModal, type JobFilters } from "../components/JobFilterModal";
 import { JobMapView } from "../components/JobMapView";
 import { isGloballyVisibleJob, useCategories, useJobs } from "../hooks/useJobs";
+import {
+  getEffectiveSearchCategoryIds,
+  getVisibleCategoriesForWorker,
+  matchesWorkerCategories,
+} from "../utils/workerCategoryFilter";
 import { AdvertisementCard } from "@/features/advertisements/components/AdvertisementCard";
 import { useAdvertisements } from "@/features/advertisements/hooks/useAdvertisements";
 import { insertAdvertisements } from "@/features/advertisements/utils/insertAdvertisements";
@@ -57,15 +62,32 @@ export function HomeScreen({ navigation }: Props) {
   const [visibleAdvertisementIds, setVisibleAdvertisementIds] = useState<Set<string>>(() => new Set());
   const isFocused = useIsFocused();
   const currentUserId = useAuthStore((state) => state.user?.id);
+  const workerCategories = useAuthStore((state) => state.user?.workerProfile?.categories);
   const { location } = useCurrentLocation();
   const centerCoords = searchedLocation?.coords ?? (location.status === "granted" ? location.coords : null);
 
   const categoriesQuery = useCategories();
+  const visibleCategories = categoriesQuery.data
+    ? getVisibleCategoriesForWorker(categoriesQuery.data, workerCategories)
+    : undefined;
+  const visibleCategoryIdSet = new Set((visibleCategories ?? []).map((category) => category._id));
+  const effectiveFilterCategoryIds = visibleCategories
+    ? filters.categoryIds.filter((id) => visibleCategoryIdSet.has(id))
+    : filters.categoryIds;
+  const effectiveFilters: JobFilters = {
+    ...filters,
+    categoryIds: effectiveFilterCategoryIds,
+  };
+  const queryCategoryIds = getEffectiveSearchCategoryIds(
+    effectiveFilterCategoryIds,
+    visibleCategories,
+    workerCategories
+  );
   const jobsQuery = useJobs({
-    categoryId: filters.categoryIds.length > 0 ? filters.categoryIds.join(",") : undefined,
-    minBudget: filters.minBudget > 0 ? filters.minBudget : undefined,
-    maxBudget: filters.maxBudget < 1000 ? filters.maxBudget : undefined,
-    peopleNeeded: filters.peopleNeeded ?? undefined,
+    categoryId: queryCategoryIds && queryCategoryIds.length > 0 ? queryCategoryIds.join(",") : undefined,
+    minBudget: effectiveFilters.minBudget > 0 ? effectiveFilters.minBudget : undefined,
+    maxBudget: effectiveFilters.maxBudget < 1000 ? effectiveFilters.maxBudget : undefined,
+    peopleNeeded: effectiveFilters.peopleNeeded ?? undefined,
     lng: centerCoords?.lng,
     lat: centerCoords?.lat,
     radiusKm: centerCoords ? queryRadiusKm : undefined,
@@ -102,13 +124,16 @@ export function HomeScreen({ navigation }: Props) {
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 60 }).current;
 
   const jobs = (jobsQuery.data?.items ?? []).filter(
-    (job) => isGloballyVisibleJob(job) && job.clientId !== currentUserId
+    (job) =>
+      isGloballyVisibleJob(job) &&
+      job.clientId !== currentUserId &&
+      matchesWorkerCategories(job, workerCategories)
   );
   const homeListItems = insertAdvertisements(jobs, advertisementsQuery.data ?? []);
   const activeFilterCount =
-    filters.categoryIds.length +
-    (filters.minBudget > 0 || filters.maxBudget < 1000 ? 1 : 0) +
-    (filters.peopleNeeded ? 1 : 0);
+    effectiveFilters.categoryIds.length +
+    (effectiveFilters.minBudget > 0 || effectiveFilters.maxBudget < 1000 ? 1 : 0) +
+    (effectiveFilters.peopleNeeded ? 1 : 0);
 
   const getDistance = (jobCoords: [number, number]) => {
     if (!centerCoords) return undefined;
@@ -307,12 +332,12 @@ export function HomeScreen({ navigation }: Props) {
         />
       )}
 
-      {categoriesQuery.data ? (
+      {visibleCategories ? (
         <JobFilterModal
           visible={isFilterOpen}
           onClose={() => setIsFilterOpen(false)}
-          categories={categoriesQuery.data}
-          filters={filters}
+          categories={visibleCategories}
+          filters={effectiveFilters}
           onChange={setFilters}
           onClear={() => {
             setFilters(DEFAULT_FILTERS);
