@@ -129,6 +129,7 @@
   },
   "jobs": {
     "today": "Today",
+    "urgent": "Urgent",
     "status": {
       "draft": "Draft",
       "active": "Open",
@@ -328,6 +329,7 @@
     "min": "Min",
     "max": "Max",
     "peopleNeeded": "People needed",
+    "emergencyOnly": "Emergency only",
     "clear": "Clear filters",
     "clearSearch": "Clear search",
     "open": "Open filters",

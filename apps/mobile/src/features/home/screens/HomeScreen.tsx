@@ -44,7 +44,7 @@ type ViewMode = "map" | "list";
 
 const MIN_RADIUS_KM = 5;
 const MAX_RADIUS_KM = 50;
-const DEFAULT_FILTERS: JobFilters = { categoryIds: [], minBudget: 0, maxBudget: 1000, peopleNeeded: null };
+const DEFAULT_FILTERS: JobFilters = { categoryIds: [], minBudget: 0, maxBudget: 1000, peopleNeeded: null, emergencyOnly: false };
 
 export function HomeScreen({ navigation }: Props) {
   const { t, i18n } = useTranslation();
@@ -88,6 +88,7 @@ export function HomeScreen({ navigation }: Props) {
     minBudget: effectiveFilters.minBudget > 0 ? effectiveFilters.minBudget : undefined,
     maxBudget: effectiveFilters.maxBudget < 1000 ? effectiveFilters.maxBudget : undefined,
     peopleNeeded: effectiveFilters.peopleNeeded ?? undefined,
+    emergency: effectiveFilters.emergencyOnly ? true : undefined,
     lng: centerCoords?.lng,
     lat: centerCoords?.lat,
     radiusKm: centerCoords ? queryRadiusKm : undefined,
@@ -133,7 +134,8 @@ export function HomeScreen({ navigation }: Props) {
   const activeFilterCount =
     effectiveFilters.categoryIds.length +
     (effectiveFilters.minBudget > 0 || effectiveFilters.maxBudget < 1000 ? 1 : 0) +
-    (effectiveFilters.peopleNeeded ? 1 : 0);
+    (effectiveFilters.peopleNeeded ? 1 : 0) +
+    (effectiveFilters.emergencyOnly ? 1 : 0);
 
   const getDistance = (jobCoords: [number, number]) => {
     if (!centerCoords) return undefined;

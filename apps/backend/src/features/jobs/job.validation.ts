@@ -97,6 +97,7 @@ export const listJobsQuerySchema = z.object({
   minBudget: z.coerce.number().min(0).optional(),
   maxBudget: z.coerce.number().min(0).optional(),
   peopleNeeded: z.coerce.number().int().min(1).optional(),
+  emergency: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
   search: z.string().trim().optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20),

@@ -43,6 +43,7 @@ export const jobRepository = {
         requestedCategoryIds.length > 1 ? { $in: requestedCategoryIds } : requestedCategoryIds[0];
     }
     if (query.peopleNeeded) filter.peopleNeeded = { $gte: query.peopleNeeded };
+    if (query.emergency !== undefined) filter.isEmergency = query.emergency;
     if (query.minBudget !== undefined || query.maxBudget !== undefined) {
       filter.budget = {
         ...(query.minBudget !== undefined ? { $gte: query.minBudget } : {}),
@@ -65,7 +66,11 @@ export const jobRepository = {
 
     const skip = (query.page - 1) * query.pageSize;
     const [items, total] = await Promise.all([
-      JobModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(query.pageSize).populate("categoryId"),
+      JobModel.find(filter)
+        .sort({ isEmergency: -1, createdAt: -1 })
+        .skip(skip)
+        .limit(query.pageSize)
+        .populate("categoryId"),
       JobModel.countDocuments(filter),
     ]);
 

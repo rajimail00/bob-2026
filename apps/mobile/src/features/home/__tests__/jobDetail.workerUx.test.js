@@ -214,3 +214,23 @@ test("hides the Posted by card from the job owner", () => {
 
   expect(screen.queryByText("jobDetail.postedBy")).toBeNull();
 });
+
+test("shows Urgent pill on JobDetailScreen only for emergency jobs", () => {
+  mockUseJob.mockReturnValue({
+    isLoading: false,
+    isError: false,
+    data: makeJob({ isEmergency: true }),
+  });
+  mockUseMyApplications.mockReturnValue({ data: [] });
+
+  const { rerender } = render(<JobDetailScreen route={{ params: { jobId: "job-1" } }} navigation={navigation} />);
+  expect(screen.getByText("jobs.urgent")).toBeTruthy();
+
+  mockUseJob.mockReturnValue({
+    isLoading: false,
+    isError: false,
+    data: makeJob({ isEmergency: false }),
+  });
+  rerender(<JobDetailScreen route={{ params: { jobId: "job-1" } }} navigation={navigation} />);
+  expect(screen.queryByText("jobs.urgent")).toBeNull();
+});

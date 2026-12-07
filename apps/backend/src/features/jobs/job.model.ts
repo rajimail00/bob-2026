@@ -94,7 +94,8 @@ const jobSchema = new Schema(
 );
 
 jobSchema.index({ location: "2dsphere" });
-jobSchema.index({ moderationStatus: 1, status: 1, createdAt: -1 });
+jobSchema.index({ moderationStatus: 1, status: 1, isEmergency: -1, createdAt: -1 });
+jobSchema.index({ moderationStatus: 1, status: 1, categoryId: 1, isEmergency: -1, createdAt: -1 });
 
 export type JobDocument = HydratedDocument<InferSchemaType<typeof jobSchema>>;
 export const JobModel = model("Job", jobSchema);

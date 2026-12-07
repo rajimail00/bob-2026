@@ -166,7 +166,10 @@ export function JobCard({ job, onPress, distance, onDelete, isDeleting, softTitl
           <Text variant="h4" fontWeight="700" color={softTitle ? "$neutral700" : "$color"} flex={1} numberOfLines={2}>
             {job.title}
           </Text>
-          <StatusPill label={t(`jobs.status.${job.status}`)} tone={STATUS_TONE[job.status]} />
+          <XStack alignItems="center" gap="$1.5">
+            {job.isEmergency ? <StatusPill label={t("jobs.urgent")} tone="danger" /> : null}
+            <StatusPill label={t(`jobs.status.${job.status}`)} tone={STATUS_TONE[job.status]} />
+          </XStack>
         </XStack>
 
         <XStack flexWrap="wrap" gap="$3" alignItems="center">

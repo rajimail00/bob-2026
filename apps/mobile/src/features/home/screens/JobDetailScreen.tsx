@@ -159,6 +159,7 @@ export function JobDetailScreen({ route, navigation }: Props) {
             {isOwner && job.status === "active" && pendingApplicantsCount > 0 ? (
               <NotificationBell count={pendingApplicantsCount} />
             ) : null}
+            {job.isEmergency ? <StatusPill label={t("jobs.urgent")} tone="danger" /> : null}
             <StatusPill label={t(`jobs.status.${job.status}`)} tone={STATUS_TONE[job.status]} />
           </XStack>
         </XStack>

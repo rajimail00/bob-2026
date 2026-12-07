@@ -11,6 +11,7 @@ export interface JobListParams {
   minBudget?: number;
   maxBudget?: number;
   peopleNeeded?: number;
+  emergency?: boolean;
 }
 
 export interface CreateJobInput {

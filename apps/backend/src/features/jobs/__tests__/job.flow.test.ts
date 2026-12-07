@@ -173,6 +173,67 @@ describe("jobs", () => {
     expect(slugBasedList.body.items[0].title).toBe("Fix sink leak");
   });
 
+  it("prioritizes emergency jobs first and filters cleanly with emergency=true or emergency=false", async () => {
+    const client = await createVerifiedClient("emergency-client@example.com");
+    const worker = await createVerifiedClient("emergency-worker@example.com");
+
+    const emergencyRes = await request(app)
+      .post("/api/v1/jobs")
+      .set("Authorization", `Bearer ${client.accessToken}`)
+      .send({
+        categoryId,
+        title: "Burst pipe emergency",
+        location: { lng: 13.405, lat: 52.52 },
+        address: "Berlin",
+        date: new Date(Date.now() + 3_600_000).toISOString(),
+        budget: 150,
+        isEmergency: true,
+      });
+    expect(emergencyRes.status).toBe(201);
+
+    // Posted later than the emergency job, so createdAt is newer.
+    const regularRes = await request(app)
+      .post("/api/v1/jobs")
+      .set("Authorization", `Bearer ${client.accessToken}`)
+      .send({
+        categoryId,
+        title: "Routine window clean",
+        location: { lng: 13.405, lat: 52.52 },
+        address: "Berlin",
+        date: new Date(Date.now() + 7_200_000).toISOString(),
+        budget: 80,
+        isEmergency: false,
+      });
+    expect(regularRes.status).toBe(201);
+
+    const prioritized = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${worker.accessToken}`);
+    expect(prioritized.status).toBe(200);
+    expect(prioritized.body.items.map((job: { title: string }) => job.title)).toEqual([
+      "Burst pipe emergency",
+      "Routine window clean",
+    ]);
+
+    const onlyEmergency = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${worker.accessToken}`)
+      .query({ emergency: "true" });
+    expect(onlyEmergency.status).toBe(200);
+    expect(onlyEmergency.body.items.map((job: { title: string }) => job.title)).toEqual([
+      "Burst pipe emergency",
+    ]);
+
+    const onlyRegular = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${worker.accessToken}`)
+      .query({ emergency: "false" });
+    expect(onlyRegular.status).toBe(200);
+    expect(onlyRegular.body.items.map((job: { title: string }) => job.title)).toEqual([
+      "Routine window clean",
+    ]);
+  });
+
   it("rejects job creation with an invalid payload", async () => {
     const { accessToken } = await createVerifiedClient("client2@example.com");
     const res = await request(app)
