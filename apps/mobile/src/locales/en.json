@@ -241,6 +241,8 @@
     "pickDate": "Pick date",
     "timeLabel": "Select time",
     "addressLabel": "Address",
+    "addressDetailsLabel": "Address details (optional)",
+    "addressDetailsPlaceholder": "House / flat number, floor, landmark",
     "locationRequired": "We need your location to post a job. Enable location access and try again.",
     "locationOff": "Location access is off — turn it on in settings to pick your address on the map.",
     "locationLoading": "Getting your location…",

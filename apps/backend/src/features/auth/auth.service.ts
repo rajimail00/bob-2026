@@ -294,6 +294,7 @@ export const authService = {
     user.passwordResetCodeHash = undefined;
     user.passwordResetExpiresAt = undefined;
     user.refreshTokenVersion = (user.refreshTokenVersion ?? 0) + 1;
+    user.pushTokens = [];
 
     user.status = "deleted";
     user.deletedAt = new Date();
@@ -347,6 +348,14 @@ export const authService = {
     user.locale = input.locale;
     await authRepository.save(user);
     return toPublicUser(user);
+  },
+
+  async registerPushToken(userId: string, token: string) {
+    await authRepository.registerPushToken(userId, token);
+  },
+
+  async unregisterPushToken(userId: string, token: string) {
+    await authRepository.unregisterPushToken(userId, token);
   },
 
   async getMe(userId: string) {

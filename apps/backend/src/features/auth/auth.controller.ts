@@ -7,6 +7,7 @@ import {
   localePreferenceSchema,
   loginSchema,
   notificationPreferencesSchema,
+  pushTokenSchema,
   refreshSchema,
   registerSchema,
   resetPasswordSchema,
@@ -103,5 +104,19 @@ export const authController = {
     if (!req.auth) throw AppError.unauthorized();
     const user = await authService.getMe(req.auth.userId);
     res.status(200).json({ user });
+  },
+
+  async registerPushToken(req: Request, res: Response) {
+    if (!req.auth) throw AppError.unauthorized();
+    const { token } = pushTokenSchema.parse(req.body);
+    await authService.registerPushToken(req.auth.userId, token);
+    res.status(204).send();
+  },
+
+  async unregisterPushToken(req: Request, res: Response) {
+    if (!req.auth) throw AppError.unauthorized();
+    const { token } = pushTokenSchema.parse(req.body);
+    await authService.unregisterPushToken(req.auth.userId, token);
+    res.status(204).send();
   },
 };

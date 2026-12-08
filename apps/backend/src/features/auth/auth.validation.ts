@@ -70,3 +70,10 @@ export const localePreferenceSchema = z
   .object({ locale: z.enum(SUPPORTED_LOCALES) })
   .strict();
 export type LocalePreferenceInput = z.infer<typeof localePreferenceSchema>;
+
+export const pushTokenSchema = z
+  .object({
+    token: z.string().trim().min(10).max(4096),
+  })
+  .strict();
+export type PushTokenInput = z.infer<typeof pushTokenSchema>;

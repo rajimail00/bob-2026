@@ -11,8 +11,11 @@ coverage/
 .tamagui/
 apps/mobile/assets/old/
 
-# Local Android release-signing credentials
+# Local Android release-signing credentials & Firebase push secrets
 apps/mobile/android/keystore.properties
+apps/mobile/android/app/google-services.json
+apps/mobile/google-services.json
+*firebase-adminsdk*.json
 
 # Generated Next.js and TypeScript files
 apps/admin/.next/

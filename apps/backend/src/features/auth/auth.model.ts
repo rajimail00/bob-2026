@@ -104,12 +104,14 @@ const userSchema = new Schema(
 
     // Not select:false: needed on every refresh/logout lookup (via findById), and it's a plain counter, not a secret.
     refreshTokenVersion: { type: Number, default: 0 },
+    pushTokens: { type: [String], default: [], select: false },
   },
   { timestamps: true }
 );
 
 userSchema.index({ status: 1, role: 1, createdAt: -1 });
 userSchema.index({ firstName: 1, lastName: 1 });
+userSchema.index({ pushTokens: 1 });
 
 export type UserDocument = HydratedDocument<InferSchemaType<typeof userSchema>>;
 export const UserModel = model("User", userSchema);

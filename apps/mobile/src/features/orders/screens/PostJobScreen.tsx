@@ -60,6 +60,7 @@ import {
 import {
   buildJobMutationInput,
   canSubmitRepost,
+  combineJobAddress,
   getEditJobFormState,
   getRepostJobDetailParams,
   getRepostJobFormState,
@@ -111,7 +112,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
   const initializedEditJobId = useRef<string | null>(null);
   const submitInFlight = useRef(false);
   const formScrollRef = useRef<ScrollView>(null);
-  const formFieldOffsets = useRef({ description: 0, schedule: 0, address: 0, budget: 0 });
+  const formFieldOffsets = useRef({ description: 0, schedule: 0, address: 0, addressDetails: 0, budget: 0 });
   const formScrollOffset = useRef(0);
   const pendingMediaScrollRestore = useRef<number | null>(null);
   const focusScrollTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -147,6 +148,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
       title: "",
       description: "",
       address: "",
+      addressDetails: "",
       date: new Date(),
       peopleNeeded: 1,
       budget: 0,
@@ -256,7 +258,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
   const STEP_FIELDS: (keyof PostJobFormValues)[][] = [
     ["categoryId"],
     ["title", "description"],
-    ["address", "peopleNeeded", "budget"],
+    ["address", "addressDetails", "peopleNeeded", "budget"],
     ["recurrence", "paymentPreference"],
     [],
   ];
@@ -675,6 +677,28 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                   </YStack>
                 </View>
 
+                <View
+                  onLayout={(event) => {
+                    formFieldOffsets.current.addressDetails = event.nativeEvent.layout.y;
+                  }}
+                >
+                  <Controller
+                    control={control}
+                    name="addressDetails"
+                    render={({ field }) => (
+                      <Input
+                        label={t("postJob.addressDetailsLabel")}
+                        placeholder={t("postJob.addressDetailsPlaceholder")}
+                        value={field.value ?? ""}
+                        onChangeText={field.onChange}
+                        onBlur={field.onBlur}
+                        onFocus={() => scrollFieldIntoView("addressDetails")}
+                        maxLength={200}
+                      />
+                    )}
+                  />
+                </View>
+
                 <YStack gap="$2">
                   <Text variant="label">{t("postJob.peopleNeeded")}</Text>
                   <Controller
@@ -839,7 +863,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                   <XStack alignItems="flex-start" gap="$2">
                     <Ionicons name="location-outline" size={16} color="#4F8266" style={{ marginTop: 2 }} />
                     <Text variant="body" flex={1}>
-                      {values.address}
+                      {combineJobAddress(values.address, values.addressDetails)}
                     </Text>
                   </XStack>
                   <IconValue icon="card-outline" value={t("postJob.paymentReview", { method: t(`postJob.payment.${values.paymentPreference}`) })} muted />

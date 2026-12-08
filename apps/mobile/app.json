@@ -46,7 +46,8 @@
         }
       ],
       "react-native-compressor",
-      "expo-video"
+      "expo-video",
+      "expo-notifications"
     ],
     "assetBundlePatterns": [
       "**/*"

@@ -5,6 +5,7 @@ export const postJobSchema = z.object({
   title: z.string().trim().min(3, "postJob.validation.title").max(120, "postJob.validation.title"),
   description: z.string().trim().max(1000, "postJob.validation.description"),
   address: z.string().trim().min(1, "postJob.validation.address"),
+  addressDetails: z.string().trim().max(200).optional(),
   date: z.date({ required_error: "postJob.validation.date", invalid_type_error: "postJob.validation.date" }),
   peopleNeeded: z.number().int("postJob.validation.people").min(1, "postJob.validation.people").max(15, "postJob.validation.people"),
   budget: z.number().min(1, "postJob.validation.budget"),

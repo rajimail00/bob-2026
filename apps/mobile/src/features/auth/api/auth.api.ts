@@ -64,4 +64,12 @@ export const authApi = {
     const { data } = await apiClient.patch<{ user: AuthUser }>("/auth/locale", { locale });
     return data.user;
   },
+
+  async registerPushToken(token: string) {
+    await apiClient.post("/auth/push-token", { token });
+  },
+
+  async unregisterPushToken(token: string) {
+    await apiClient.delete("/auth/push-token", { data: { token } });
+  },
 };

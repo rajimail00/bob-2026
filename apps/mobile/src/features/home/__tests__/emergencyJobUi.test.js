@@ -2,6 +2,34 @@ import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { JobCard } from "../components/JobCard";
 import { JobFilterModal } from "../components/JobFilterModal";
+import { getEmergencyRingRadiusMeters, JobMapView } from "../components/JobMapView";
+
+const mockMapCircles = [];
+const mockMapMarkers = [];
+
+jest.mock("react-native-maps", () => {
+  const React = require("react");
+  const { View } = require("react-native");
+  const MapView = React.forwardRef(({ children, ...props }, _ref) =>
+    React.createElement(View, { testID: "map-view", ...props }, children)
+  );
+  return {
+    __esModule: true,
+    default: MapView,
+    Circle: (props) => {
+      mockMapCircles.push(props);
+      return React.createElement(View, { testID: "map-circle" });
+    },
+    Marker: (props) => {
+      mockMapMarkers.push(props);
+      return React.createElement(View, { testID: "map-marker" });
+    },
+  };
+});
+
+jest.mock("../constants/categoryMarkerImages", () => ({
+  getCategoryMarkerImage: () => 1,
+}));
 
 jest.mock("@expo/vector-icons", () => ({ Ionicons: () => null }));
 jest.mock("expo-video", () => ({ VideoView: () => null, useVideoPlayer: () => ({}) }));
@@ -126,4 +154,33 @@ test("JobFilterModal toggles emergencyOnly filter", () => {
     peopleNeeded: null,
     emergencyOnly: true,
   });
+});
+
+test("JobMapView draws a narrow red ring only around emergency pins", () => {
+  mockMapCircles.length = 0;
+  mockMapMarkers.length = 0;
+
+  const emergencyJob = { ...makeJob(true), _id: "job-emergency", location: { type: "Point", coordinates: [10.1, 50.1] } };
+  const regularJob = { ...makeJob(false), _id: "job-regular", location: { type: "Point", coordinates: [10.2, 50.2] } };
+
+  render(
+    <JobMapView
+      jobs={[emergencyJob, regularJob]}
+      userCoords={null}
+      searchedCoords={null}
+      radiusKm={18}
+      onSelectJob={jest.fn()}
+    />
+  );
+
+  expect(mockMapCircles).toHaveLength(1);
+  expect(mockMapCircles[0]).toMatchObject({
+    center: { latitude: 50.1, longitude: 10.1 },
+    strokeColor: "rgba(193, 85, 75, 0.9)",
+    strokeWidth: 1.5,
+    fillColor: "rgba(193, 85, 75, 0.05)",
+  });
+  expect(mockMapMarkers.map((marker) => marker.zIndex)).toEqual([4, 2]);
+  expect(getEmergencyRingRadiusMeters(0.01)).toBe(48);
+  expect(getEmergencyRingRadiusMeters(0.001)).toBe(25);
 });
