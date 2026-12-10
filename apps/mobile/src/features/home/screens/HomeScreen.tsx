@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, FlatList, Keyboard, type ViewToken } from "react-native";
 import { XStack, YStack } from "tamagui";
 import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { CustomerHeader } from "@/components/layout/CustomerHeader";
 import { PillTabs } from "@/components/ui/PillTabs";
 import { Screen } from "@/components/ui/Screen";
@@ -16,6 +18,7 @@ import { EmptyState } from "@/components/ui/states/EmptyState";
 import { ErrorState } from "@/components/ui/states/ErrorState";
 import { LoadingState } from "@/components/ui/states/LoadingState";
 import { getApiErrorMessage } from "@/lib/apiClient";
+import { useAuthStore } from "@/features/auth/store/authStore";
 import { distanceKm, formatDistanceKm } from "@/lib/geo";
 import { useCurrentLocation } from "@/lib/useCurrentLocation";
 import type { HomeStackParamList } from "@/navigation/types";
@@ -23,6 +26,11 @@ import { JobCard } from "../components/JobCard";
 import { JobFilterModal, type JobFilters } from "../components/JobFilterModal";
 import { JobMapView } from "../components/JobMapView";
 import { isGloballyVisibleJob, useCategories, useJobs } from "../hooks/useJobs";
+import {
+  getEffectiveSearchCategoryIds,
+  getVisibleCategoriesForWorker,
+  matchesWorkerCategories,
+} from "../utils/workerCategoryFilter";
 import { AdvertisementCard } from "@/features/advertisements/components/AdvertisementCard";
 import { useAdvertisements } from "@/features/advertisements/hooks/useAdvertisements";
 import { insertAdvertisements } from "@/features/advertisements/utils/insertAdvertisements";
@@ -36,9 +44,9 @@ import {
 type Props = NativeStackScreenProps<HomeStackParamList, "HomeList">;
 type ViewMode = "map" | "list";
 
-const MIN_RADIUS_KM = 1;
+const MIN_RADIUS_KM = 5;
 const MAX_RADIUS_KM = 50;
-const DEFAULT_FILTERS: JobFilters = { categoryIds: [], minBudget: 0, maxBudget: 1000, peopleNeeded: null };
+const DEFAULT_FILTERS: JobFilters = { categoryIds: [], minBudget: 0, maxBudget: 1000, peopleNeeded: null, emergencyOnly: false };
 
 export function HomeScreen({ navigation }: Props) {
   const { t, i18n } = useTranslation();
@@ -50,24 +58,50 @@ export function HomeScreen({ navigation }: Props) {
   const [viewMode, setViewMode] = useState<ViewMode>("map");
   const [radiusKm, setRadiusKm] = useState(18);
   const [queryRadiusKm, setQueryRadiusKm] = useState(18);
+  const [hasLoadedJobs, setHasLoadedJobs] = useState(false);
   const [filters, setFilters] = useState<JobFilters>(DEFAULT_FILTERS);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [playingAdvertisementId, setPlayingAdvertisementId] = useState<string>();
   const [visibleAdvertisementIds, setVisibleAdvertisementIds] = useState<Set<string>>(() => new Set());
   const isFocused = useIsFocused();
-  const { location } = useCurrentLocation();
+  const currentUserId = useAuthStore((state) => state.user?.id);
+  const workerCategories = useAuthStore((state) => state.user?.workerProfile?.categories);
+  const { location, requestLocation } = useCurrentLocation();
+  const [showLocationCard, setShowLocationCard] = useState(true);
   const centerCoords = searchedLocation?.coords ?? (location.status === "granted" ? location.coords : null);
 
   const categoriesQuery = useCategories();
+  const visibleCategories = categoriesQuery.data
+    ? getVisibleCategoriesForWorker(categoriesQuery.data, workerCategories)
+    : undefined;
+  const visibleCategoryIdSet = new Set((visibleCategories ?? []).map((category) => category._id));
+  const effectiveFilterCategoryIds = visibleCategories
+    ? filters.categoryIds.filter((id) => visibleCategoryIdSet.has(id))
+    : filters.categoryIds;
+  const effectiveFilters: JobFilters = {
+    ...filters,
+    categoryIds: effectiveFilterCategoryIds,
+  };
+  const queryCategoryIds = getEffectiveSearchCategoryIds(
+    effectiveFilterCategoryIds,
+    visibleCategories,
+    workerCategories
+  );
   const jobsQuery = useJobs({
-    categoryId: filters.categoryIds.length > 0 ? filters.categoryIds.join(",") : undefined,
-    minBudget: filters.minBudget > 0 ? filters.minBudget : undefined,
-    maxBudget: filters.maxBudget < 1000 ? filters.maxBudget : undefined,
-    peopleNeeded: filters.peopleNeeded ?? undefined,
+    categoryId: queryCategoryIds && queryCategoryIds.length > 0 ? queryCategoryIds.join(",") : undefined,
+    minBudget: effectiveFilters.minBudget > 0 ? effectiveFilters.minBudget : undefined,
+    maxBudget: effectiveFilters.maxBudget < 1000 ? effectiveFilters.maxBudget : undefined,
+    peopleNeeded: effectiveFilters.peopleNeeded ?? undefined,
+    emergency: effectiveFilters.emergencyOnly ? true : undefined,
     lng: centerCoords?.lng,
     lat: centerCoords?.lat,
     radiusKm: centerCoords ? queryRadiusKm : undefined,
   });
+
+  useEffect(() => {
+    if (jobsQuery.isSuccess) setHasLoadedJobs(true);
+  }, [jobsQuery.isSuccess]);
+
   const advertisementsQuery = useAdvertisements(viewMode === "list");
 
   useFocusEffect(
@@ -99,12 +133,18 @@ export function HomeScreen({ navigation }: Props) {
   }).current;
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 60 }).current;
 
-  const jobs = (jobsQuery.data?.items ?? []).filter((job) => isGloballyVisibleJob(job));
+  const jobs = (jobsQuery.data?.items ?? []).filter(
+    (job) =>
+      isGloballyVisibleJob(job) &&
+      job.clientId !== currentUserId &&
+      matchesWorkerCategories(job, workerCategories)
+  );
   const homeListItems = insertAdvertisements(jobs, advertisementsQuery.data ?? []);
   const activeFilterCount =
-    filters.categoryIds.length +
-    (filters.minBudget > 0 || filters.maxBudget < 1000 ? 1 : 0) +
-    (filters.peopleNeeded ? 1 : 0);
+    effectiveFilters.categoryIds.length +
+    (effectiveFilters.minBudget > 0 || effectiveFilters.maxBudget < 1000 ? 1 : 0) +
+    (effectiveFilters.peopleNeeded ? 1 : 0) +
+    (effectiveFilters.emergencyOnly ? 1 : 0);
 
   const getDistance = (jobCoords: [number, number]) => {
     if (!centerCoords) return undefined;
@@ -166,6 +206,21 @@ export function HomeScreen({ navigation }: Props) {
     <Screen padded={false} contentGap="$0" safeAreaEdges={["top", "left", "right"]}>
       <CustomerHeader title={t("navigation.home")} />
       <YStack padding="$4" gap="$3">
+        {showLocationCard && location.status !== "granted" ? (
+          <Card padding="$4">
+            <YStack gap="$3">
+              <XStack alignItems="center" gap="$2">
+                <Ionicons name="location-outline" size={22} color="#4F8266" />
+                <Text variant="h4">{t("home.locationCardTitle")}</Text>
+              </XStack>
+              <Text muted>{t("home.locationCardBody")}</Text>
+              <XStack gap="$2">
+                <Button flex={1} variant="outline" onPress={() => setShowLocationCard(false)}>{t("home.locationNotNow")}</Button>
+                <Button flex={1} onPress={() => void requestLocation()}>{t("home.locationEnable")}</Button>
+              </XStack>
+            </YStack>
+          </Card>
+        ) : null}
         <XStack gap="$2" alignItems="center">
           <YStack flex={1}>
             <Input
@@ -230,30 +285,36 @@ export function HomeScreen({ navigation }: Props) {
         />
 
         {centerCoords ? (
-          <XStack alignItems="center" gap="$2">
-            <Ionicons name="location-outline" size={16} color="#5B6358" />
-            <YStack flex={1}>
-              <Slider
-                minimumValue={MIN_RADIUS_KM}
-                maximumValue={MAX_RADIUS_KM}
-                step={1}
-                value={radiusKm}
-                onValueChange={setRadiusKm}
-                onSlidingComplete={(value) => {
-                  setRadiusKm(value);
-                  setQueryRadiusKm(value);
-                }}
-                minimumTrackTintColor="#4F8266"
-                maximumTrackTintColor="#DDE3DA"
-                thumbTintColor="#4F8266"
-              />
-            </YStack>
-            <Text variant="caption">{radiusKm} km</Text>
-          </XStack>
+          <YStack gap="$1">
+            <XStack alignItems="center" justifyContent="space-between">
+              <XStack alignItems="center" gap="$2">
+                <Ionicons name="location-outline" size={16} color="#4F8266" />
+                <Text variant="label">{t("home.searchWithin")}</Text>
+              </XStack>
+              <Text variant="label" color="$primary">{radiusKm} km</Text>
+            </XStack>
+            <Text variant="caption" muted>{t("home.searchRangeHint", { distance: `${radiusKm} km` })}</Text>
+            <Slider
+              minimumValue={MIN_RADIUS_KM}
+              maximumValue={MAX_RADIUS_KM}
+              step={1}
+              value={radiusKm}
+              onValueChange={setRadiusKm}
+              onSlidingComplete={(value) => {
+                setRadiusKm(value);
+                setQueryRadiusKm(value);
+              }}
+              minimumTrackTintColor="#4F8266"
+              maximumTrackTintColor="#DDE3DA"
+              thumbTintColor="#4F8266"
+              accessibilityLabel={t("home.searchWithin")}
+              accessibilityValue={{ min: MIN_RADIUS_KM, max: MAX_RADIUS_KM, now: radiusKm, text: `${radiusKm} km` }}
+            />
+          </YStack>
         ) : null}
       </YStack>
 
-      {jobsQuery.isLoading ? (
+      {jobsQuery.isLoading && !hasLoadedJobs && viewMode !== "map" ? (
         <LoadingState label={t("common.loading")} />
       ) : jobsQuery.isError ? (
         <ErrorState
@@ -266,6 +327,7 @@ export function HomeScreen({ navigation }: Props) {
         <JobMapView
           jobs={jobs}
           userCoords={centerCoords}
+          searchedCoords={searchedLocation?.coords ?? null}
           radiusKm={radiusKm}
           onSelectJob={(job) => navigation.navigate("JobDetail", { jobId: job._id })}
         />
@@ -302,12 +364,12 @@ export function HomeScreen({ navigation }: Props) {
         />
       )}
 
-      {categoriesQuery.data ? (
+      {visibleCategories ? (
         <JobFilterModal
           visible={isFilterOpen}
           onClose={() => setIsFilterOpen(false)}
-          categories={categoriesQuery.data}
-          filters={filters}
+          categories={visibleCategories}
+          filters={effectiveFilters}
           onChange={setFilters}
           onClear={() => {
             setFilters(DEFAULT_FILTERS);

@@ -3,6 +3,7 @@ import { apiClient } from "@/lib/apiClient";
 import {
   buildJobMutationInput,
   canSubmitRepost,
+  combineJobAddress,
   getEditJobFormState,
   getRepostJobDetailParams,
   getRepostJobFormState,
@@ -139,5 +140,20 @@ test("the repost API uses POST and navigation targets the newly created job", as
   expect(apiClient.patch).not.toHaveBeenCalledWith(`/jobs/${job._id}/repost`, input);
   expect(getRepostJobDetailParams(result)).toEqual({ jobId: "new-job-2" });
   expect(getRepostJobDetailParams(result).jobId).not.toBe(job._id);
+});
+
+test("combines optional address details with the map address without losing details when re-pinning", () => {
+  expect(combineJobAddress("MG Road, Kochi", "Flat 4B, Green Tower")).toBe(
+    "Flat 4B, Green Tower, MG Road, Kochi"
+  );
+  expect(combineJobAddress("MG Road, Kochi", "   ")).toBe("MG Road, Kochi");
+
+  const state = getEditJobFormState(job);
+  const updated = buildJobMutationInput(
+    { ...state.values, address: "Pattom, Thiruvananthapuram", addressDetails: "House 12, Near Gate" },
+    state.media,
+    state.location
+  );
+  expect(updated.address).toBe("House 12, Near Gate, Pattom, Thiruvananthapuram");
 });
 

@@ -29,14 +29,28 @@ export function useCurrentLocation(enabled = true) {
     });
   }, []);
 
+  const checkLocation = useCallback(async () => {
+    setLocation({ status: "loading" });
+    const permission = await Location.getForegroundPermissionsAsync();
+    if (permission.status !== "granted") {
+      setLocation({ status: "denied" });
+      return;
+    }
+    const position = await Location.getCurrentPositionAsync({});
+    setLocation({
+      status: "granted",
+      coords: { lng: position.coords.longitude, lat: position.coords.latitude },
+    });
+  }, []);
+
   const locationStatusRef = useRef(location.status);
   locationStatusRef.current = location.status;
   useFocusEffect(
     useCallback(() => {
       if (enabled && locationStatusRef.current !== "granted") {
-        void requestLocation();
+        void checkLocation();
       }
-    }, [enabled, requestLocation])
+    }, [checkLocation, enabled])
   );
 
   return { location, requestLocation, setLocation };

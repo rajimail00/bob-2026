@@ -39,6 +39,35 @@ describe("auth flow", () => {
 
     const earlyLogin = await request(app).post("/api/v1/auth/login").send({ email, password: "correct-horse-1" });
     expect(earlyLogin.status).toBe(403);
+    expect(earlyLogin.body.error.errorId).toBe("EMAIL_NOT_VERIFIED");
+  });
+
+  it("resends a fresh verification code when re-registering an unverified account", async () => {
+    const email = "interrupted-signup@example.com";
+    const firstCode = await registerAndGetCode(email);
+    expect(firstCode).toMatch(/^\d{6}$/);
+
+    const retry = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ email, password: "updated-horse-2", locale: "fr" });
+    expect(retry.status).toBe(201);
+    expect(retry.body.email).toBe(email);
+
+    const secondCode = sentCodes[email];
+    expect(secondCode).toMatch(/^\d{6}$/);
+
+    // Verify with the latest issued code and confirm login works with the updated password.
+    const verifyRes = await request(app)
+      .post("/api/v1/auth/verify-email")
+      .send({ email, code: secondCode });
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.body.user.isEmailVerified).toBe(true);
+    expect(verifyRes.body.user.locale).toBe("fr");
+
+    const loginRes = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email, password: "updated-horse-2" });
+    expect(loginRes.status).toBe(200);
   });
 
   it("completes register -> verify -> login -> me -> refresh -> logout", async () => {
@@ -75,6 +104,54 @@ describe("auth flow", () => {
     expect(staleRefresh.status).toBe(401);
   });
 
+  it("saves, returns, and removes a user's saved address", async () => {
+    const email = "saved-address@example.com";
+    const code = await registerAndGetCode(email);
+    const verified = await request(app).post("/api/v1/auth/verify-email").send({ email, code });
+    const token = verified.body.accessToken;
+
+    const saved = await request(app)
+      .put("/api/v1/auth/saved-addresses/home")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        address: "42 Market Road, Thiruvananthapuram",
+        addressDetails: "Near the library",
+        location: { lat: 8.5241, lng: 76.9366 },
+      });
+
+    expect(saved.status).toBe(200);
+    expect(saved.body.user.savedAddresses).toEqual([
+      expect.objectContaining({ slot: "home", address: "42 Market Road, Thiruvananthapuram" }),
+    ]);
+
+    const removed = await request(app)
+      .delete("/api/v1/auth/saved-addresses/home")
+      .set("Authorization", `Bearer ${token}`);
+    expect(removed.status).toBe(200);
+    expect(removed.body.user.savedAddresses).toEqual([]);
+  });
+
+  it("allows a profile photo to be removed", async () => {
+    const email = "remove-photo@example.com";
+    const code = await registerAndGetCode(email);
+    const verified = await request(app).post("/api/v1/auth/verify-email").send({ email, code });
+    const token = verified.body.accessToken;
+
+    const withPhoto = await request(app)
+      .post("/api/v1/auth/profile")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ firstName: "Photo", lastName: "Owner", photoUrl: "https://example.com/profile.jpg" });
+    expect(withPhoto.status).toBe(200);
+    expect(withPhoto.body.user.photoUrl).toBe("https://example.com/profile.jpg");
+
+    const withoutPhoto = await request(app)
+      .post("/api/v1/auth/profile")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ firstName: "Photo", lastName: "Owner", photoUrl: null });
+    expect(withoutPhoto.status).toBe(200);
+    expect(withoutPhoto.body.user.photoUrl).toBeUndefined();
+  });
+
   it("rejects an incorrect verification code", async () => {
     const email = "bad-code@example.com";
     await registerAndGetCode(email);
@@ -84,7 +161,8 @@ describe("auth flow", () => {
 
   it("rejects duplicate registration", async () => {
     const email = "dup@example.com";
-    await request(app).post("/api/v1/auth/register").send({ email, password: "correct-horse-1" });
+    const code = await registerAndGetCode(email);
+    await request(app).post("/api/v1/auth/verify-email").send({ email, code });
     const second = await request(app).post("/api/v1/auth/register").send({ email, password: "another-pass-1" });
     expect(second.status).toBe(409);
     expect(second.body.error.code).toBe("CONFLICT");
@@ -243,7 +321,8 @@ describe("auth flow", () => {
 
   it("returns stable error identifiers without removing legacy fields", async () => {
     const email = "stable-error@example.com";
-    await registerAndGetCode(email);
+    const code = await registerAndGetCode(email);
+    await request(app).post("/api/v1/auth/verify-email").send({ email, code });
 
     const duplicate = await request(app)
       .post("/api/v1/auth/register")

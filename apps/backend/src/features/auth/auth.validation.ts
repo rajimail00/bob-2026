@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SUPPORTED_LOCALES } from "./auth.model.js";
+import { SAVED_ADDRESS_SLOTS, SUPPORTED_LOCALES } from "./auth.model.js";
 
 export const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address"),
@@ -39,7 +39,7 @@ export type RefreshInput = z.infer<typeof refreshSchema>;
 export const createProfileSchema = z.object({
   firstName: z.string().trim().min(1, "First name is required").max(60),
   lastName: z.string().trim().min(1, "Last name is required").max(60),
-  photoUrl: z.string().url().optional(),
+  photoUrl: z.string().url().nullable().optional(),
   phone: z.string().trim().max(30).optional(),
 });
 export type CreateProfileInput = z.infer<typeof createProfileSchema>;
@@ -70,3 +70,23 @@ export const localePreferenceSchema = z
   .object({ locale: z.enum(SUPPORTED_LOCALES) })
   .strict();
 export type LocalePreferenceInput = z.infer<typeof localePreferenceSchema>;
+
+export const savedAddressSchema = z.object({
+  address: z.string().trim().min(1, "Address is required").max(300),
+  addressDetails: z.string().trim().max(200).optional().default(""),
+  location: z.object({
+    lat: z.number().finite().min(-90).max(90),
+    lng: z.number().finite().min(-180).max(180),
+  }).strict(),
+}).strict();
+export type SavedAddressInput = z.infer<typeof savedAddressSchema>;
+
+export const savedAddressSlotSchema = z.enum(SAVED_ADDRESS_SLOTS);
+export type SavedAddressSlotInput = z.infer<typeof savedAddressSlotSchema>;
+
+export const pushTokenSchema = z
+  .object({
+    token: z.string().trim().min(10).max(4096),
+  })
+  .strict();
+export type PushTokenInput = z.infer<typeof pushTokenSchema>;

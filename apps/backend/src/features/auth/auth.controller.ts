@@ -7,9 +7,12 @@ import {
   localePreferenceSchema,
   loginSchema,
   notificationPreferencesSchema,
+  pushTokenSchema,
   refreshSchema,
   registerSchema,
   resetPasswordSchema,
+  savedAddressSchema,
+  savedAddressSlotSchema,
   verifyEmailSchema,
   workerProfileSchema,
 } from "./auth.validation.js";
@@ -99,9 +102,38 @@ export const authController = {
     res.status(200).json({ user });
   },
 
+  async saveAddress(req: Request, res: Response) {
+    if (!req.auth) throw AppError.unauthorized();
+    const slot = savedAddressSlotSchema.parse(req.params.slot);
+    const input = savedAddressSchema.parse(req.body);
+    const user = await authService.saveAddress(req.auth.userId, slot, input);
+    res.status(200).json({ user });
+  },
+
+  async deleteSavedAddress(req: Request, res: Response) {
+    if (!req.auth) throw AppError.unauthorized();
+    const slot = savedAddressSlotSchema.parse(req.params.slot);
+    const user = await authService.deleteSavedAddress(req.auth.userId, slot);
+    res.status(200).json({ user });
+  },
+
   async me(req: Request, res: Response) {
     if (!req.auth) throw AppError.unauthorized();
     const user = await authService.getMe(req.auth.userId);
     res.status(200).json({ user });
+  },
+
+  async registerPushToken(req: Request, res: Response) {
+    if (!req.auth) throw AppError.unauthorized();
+    const { token } = pushTokenSchema.parse(req.body);
+    await authService.registerPushToken(req.auth.userId, token);
+    res.status(204).send();
+  },
+
+  async unregisterPushToken(req: Request, res: Response) {
+    if (!req.auth) throw AppError.unauthorized();
+    const { token } = pushTokenSchema.parse(req.body);
+    await authService.unregisterPushToken(req.auth.userId, token);
+    res.status(204).send();
   },
 };

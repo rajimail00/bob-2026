@@ -12,7 +12,7 @@ export type JobEditableUpdates = Omit<UpdateJobInput, "location"> & {
 };
 
 export const jobRepository = {
-  async list(query: ListJobsQuery) {
+  async list(query: ListJobsQuery, excludeClientId?: string, allowedCategoryIds?: string[]) {
     const filter: Record<string, unknown> = {
       status: "active",
       moderationStatus: { $nin: ["pending", "rejected", "suspended"] },
@@ -20,11 +20,30 @@ export const jobRepository = {
       date: { $gt: new Date() },
     };
 
-    if (query.categoryId) {
-      const ids = query.categoryId.split(",").filter(Boolean);
-      filter.categoryId = ids.length > 1 ? { $in: ids } : ids[0];
+    if (excludeClientId) filter.clientId = { $ne: excludeClientId };
+
+    const requestedCategoryIds = query.categoryId
+      ? query.categoryId.split(",").filter(Boolean)
+      : undefined;
+
+    if (allowedCategoryIds !== undefined) {
+      const allowedSet = new Set(allowedCategoryIds);
+      const effectiveCategoryIds = requestedCategoryIds
+        ? requestedCategoryIds.filter((id) => allowedSet.has(id))
+        : allowedCategoryIds;
+
+      if (effectiveCategoryIds.length === 0) {
+        return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
+      }
+
+      filter.categoryId =
+        effectiveCategoryIds.length > 1 ? { $in: effectiveCategoryIds } : effectiveCategoryIds[0];
+    } else if (requestedCategoryIds && requestedCategoryIds.length > 0) {
+      filter.categoryId =
+        requestedCategoryIds.length > 1 ? { $in: requestedCategoryIds } : requestedCategoryIds[0];
     }
     if (query.peopleNeeded) filter.peopleNeeded = { $gte: query.peopleNeeded };
+    if (query.emergency !== undefined) filter.isEmergency = query.emergency;
     if (query.minBudget !== undefined || query.maxBudget !== undefined) {
       filter.budget = {
         ...(query.minBudget !== undefined ? { $gte: query.minBudget } : {}),
@@ -47,7 +66,11 @@ export const jobRepository = {
 
     const skip = (query.page - 1) * query.pageSize;
     const [items, total] = await Promise.all([
-      JobModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(query.pageSize).populate("categoryId"),
+      JobModel.find(filter)
+        .sort({ isEmergency: -1, createdAt: -1 })
+        .skip(skip)
+        .limit(query.pageSize)
+        .populate("categoryId"),
       JobModel.countDocuments(filter),
     ]);
 

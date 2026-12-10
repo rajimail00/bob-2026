@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/apiClient";
-import type { AuthUser, Locale, NotificationPreferences, TokenPair } from "../types/auth.types";
+import type { AuthUser, Locale, NotificationPreferences, SavedAddress, SavedAddressSlot, TokenPair } from "../types/auth.types";
 
 export const authApi = {
   async register(input: { email: string; password: string; locale: Locale }) {
@@ -37,7 +37,7 @@ export const authApi = {
     await apiClient.delete("/auth/account");
   },
 
-  async completeProfile(input: { firstName: string; lastName: string; photoUrl?: string; phone?: string }) {
+  async completeProfile(input: { firstName: string; lastName: string; photoUrl?: string | null; phone?: string }) {
     const { data } = await apiClient.post<{ user: AuthUser }>("/auth/profile", input);
     return data.user;
   },
@@ -63,5 +63,23 @@ export const authApi = {
   async updateLocale(locale: Locale) {
     const { data } = await apiClient.patch<{ user: AuthUser }>("/auth/locale", { locale });
     return data.user;
+  },
+
+  async saveAddress(slot: SavedAddressSlot, input: Omit<SavedAddress, "slot">) {
+    const { data } = await apiClient.put<{ user: AuthUser }>(`/auth/saved-addresses/${slot}`, input);
+    return data.user;
+  },
+
+  async deleteSavedAddress(slot: SavedAddressSlot) {
+    const { data } = await apiClient.delete<{ user: AuthUser }>(`/auth/saved-addresses/${slot}`);
+    return data.user;
+  },
+
+  async registerPushToken(token: string) {
+    await apiClient.post("/auth/push-token", { token });
+  },
+
+  async unregisterPushToken(token: string) {
+    await apiClient.delete("/auth/push-token", { data: { token } });
   },
 };

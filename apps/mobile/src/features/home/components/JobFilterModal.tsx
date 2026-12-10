@@ -18,6 +18,7 @@ export interface JobFilters {
   minBudget: number;
   maxBudget: number;
   peopleNeeded: number | null;
+  emergencyOnly: boolean;
 }
 
 interface JobFilterModalProps {
@@ -130,6 +131,28 @@ export function JobFilterModal({ visible, onClose, categories, filters, onChange
                 max={MAX_PEOPLE}
               />
             </YStack>
+
+            <XStack
+              marginTop="$5"
+              justifyContent="space-between"
+              alignItems="center"
+              onPress={() => onChange({ ...filters, emergencyOnly: !filters.emergencyOnly })}
+              accessibilityRole="switch"
+              accessibilityLabel={t("filters.emergencyOnly")}
+              accessibilityState={{ checked: filters.emergencyOnly }}
+            >
+              <Text variant="label">{t("filters.emergencyOnly")}</Text>
+              <XStack
+                width={48}
+                height={28}
+                borderRadius={14}
+                backgroundColor={filters.emergencyOnly ? "$primary" : "$neutral200"}
+                padding={2}
+                justifyContent={filters.emergencyOnly ? "flex-end" : "flex-start"}
+              >
+                <YStack width={24} height={24} borderRadius={12} backgroundColor="$backgroundStrong" />
+              </XStack>
+            </XStack>
 
             <Button variant="destructive" onPress={onClear} marginTop="$5">
               {t("filters.clear")}

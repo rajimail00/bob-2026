@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { disconnectSocket } from "@/lib/socket";
 import { setAppLocale } from "@/lib/i18n";
+import { unregisterStoredPushToken } from "@/features/notifications/lib/pushNotifications";
 import { authApi } from "../api/auth.api";
 import { useAuthStore } from "../store/authStore";
-import type { AuthUser, Locale, NotificationPreferences } from "../types/auth.types";
+import type { AuthUser, Locale, NotificationPreferences, SavedAddress, SavedAddressSlot } from "../types/auth.types";
 
 export function useRegister() {
   return useMutation({
@@ -63,7 +64,10 @@ export function useLogout() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: () => authApi.logout(),
+    mutationFn: async () => {
+      await unregisterStoredPushToken();
+      await authApi.logout();
+    },
     onSettled: async () => {
       disconnectSocket();
       await signOut();
@@ -76,7 +80,10 @@ export function useDeleteAccount() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: () => authApi.deleteAccount(),
+    mutationFn: async () => {
+      await unregisterStoredPushToken();
+      await authApi.deleteAccount();
+    },
     onSuccess: async () => {
       disconnectSocket();
       await signOut();
@@ -90,7 +97,7 @@ export function useCompleteProfile() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: { firstName: string; lastName: string; photoUrl?: string; phone?: string }) =>
+    mutationFn: (input: { firstName: string; lastName: string; photoUrl?: string | null; phone?: string }) =>
   authApi.completeProfile(input),
     onSuccess: async (user) => {
       setUser(user);
@@ -109,6 +116,7 @@ export function useCompleteWorkerProfile() {
     onSuccess: async (user) => {
       setUser(user);
       await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      await queryClient.invalidateQueries({ queryKey: ["jobs"] });
     },
   });
 }
@@ -156,4 +164,28 @@ export function useUpdateLocale() {
       await setAppLocale(user.locale);
     },
   });
+}
+
+function useUserUpdateMutation<TInput>(mutationFn: (input: TInput) => Promise<AuthUser>) {
+  const setUser = useAuthStore((state) => state.setUser);
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn,
+    onSuccess: async (user) => {
+      setUser(user);
+      queryClient.setQueryData(["auth", "me"], user);
+      await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+    },
+  });
+}
+
+export function useSaveAddress() {
+  return useUserUpdateMutation(({ slot, address }: { slot: SavedAddressSlot; address: Omit<SavedAddress, "slot"> }) =>
+    authApi.saveAddress(slot, address)
+  );
+}
+
+export function useDeleteSavedAddress() {
+  return useUserUpdateMutation((slot: SavedAddressSlot) => authApi.deleteSavedAddress(slot));
 }

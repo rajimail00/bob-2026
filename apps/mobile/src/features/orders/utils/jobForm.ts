@@ -8,6 +8,14 @@ export interface JobFormLocation {
   lat: number;
 }
 
+export function combineJobAddress(baseAddress: string, addressDetails?: string): string {
+  const base = baseAddress.trim();
+  const details = addressDetails?.trim() ?? "";
+  if (!details) return base;
+  if (!base) return details;
+  return `${details}, ${base}`;
+}
+
 export function getEditJobFormState(job: JobDetail) {
   return {
     values: {
@@ -15,6 +23,7 @@ export function getEditJobFormState(job: JobDetail) {
       title: job.title,
       description: job.description,
       address: job.address,
+      addressDetails: "",
       date: new Date(job.date),
       peopleNeeded: job.peopleNeeded,
       budget: job.budget,
@@ -65,7 +74,7 @@ export function buildJobMutationInput(
     description: values.description,
     media,
     location,
-    address: values.address,
+    address: combineJobAddress(values.address, values.addressDetails),
     date: values.date.toISOString(),
     peopleNeeded: values.peopleNeeded,
     budget: values.budget,

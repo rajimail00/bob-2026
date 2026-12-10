@@ -6,7 +6,7 @@ const MAX_VIDEOS = 2;
 
 const categoryIdSchema = z.string().min(1, "Choose a category");
 const titleSchema = z.string().trim().min(3).max(120);
-const descriptionSchema = z.string().trim().min(10, "Add a few more details").max(1000);
+const descriptionSchema = z.string().trim().max(1000);
 const mediaSchema = z
   .array(z.object({ url: z.string().url(), type: z.enum(["photo", "video"]) }).strict())
     .refine((items) => items.filter((m) => m.type === "photo").length <= MAX_PHOTOS, {
@@ -36,7 +36,7 @@ export const createJobSchema = z
   .object({
     categoryId: categoryIdSchema,
     title: titleSchema,
-    description: descriptionSchema,
+    description: descriptionSchema.default(""),
     media: mediaSchema.default([]),
     location: locationSchema,
     address: addressSchema,
@@ -91,12 +91,13 @@ export type RepostJobInput = z.infer<typeof repostJobSchema>;
 export const listJobsQuerySchema = z.object({
   lng: z.coerce.number().min(-180).max(180).optional(),
   lat: z.coerce.number().min(-90).max(90).optional(),
-  radiusKm: z.coerce.number().min(1).max(200).default(18),
+  radiusKm: z.coerce.number().min(5).max(50).default(18),
   /** Comma-separated category ids for multi-select filtering, e.g. "id1,id2". A single id works too. */
   categoryId: z.string().optional(),
   minBudget: z.coerce.number().min(0).optional(),
   maxBudget: z.coerce.number().min(0).optional(),
   peopleNeeded: z.coerce.number().int().min(1).optional(),
+  emergency: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
   search: z.string().trim().optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20),

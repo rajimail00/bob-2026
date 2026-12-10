@@ -58,7 +58,7 @@ const jobSchema = new Schema(
     clientId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     categoryId: { type: Schema.Types.ObjectId, ref: "Category", required: true },
     title: { type: String, required: true, trim: true, maxlength: 120 },
-    description: { type: String, required: true, trim: true, maxlength: 1000 },
+    description: { type: String, default: "", trim: true, maxlength: 1000 },
     media: { type: [mediaSchema], default: [] },
 
     location: {
@@ -94,7 +94,8 @@ const jobSchema = new Schema(
 );
 
 jobSchema.index({ location: "2dsphere" });
-jobSchema.index({ moderationStatus: 1, status: 1, createdAt: -1 });
+jobSchema.index({ moderationStatus: 1, status: 1, isEmergency: -1, createdAt: -1 });
+jobSchema.index({ moderationStatus: 1, status: 1, categoryId: 1, isEmergency: -1, createdAt: -1 });
 
 export type JobDocument = HydratedDocument<InferSchemaType<typeof jobSchema>>;
 export const JobModel = model("Job", jobSchema);

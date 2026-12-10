@@ -17,6 +17,8 @@ import type {
   ResetPasswordInput,
   VerifyEmailInput,
   WorkerProfileInput,
+  SavedAddressInput,
+  SavedAddressSlotInput,
 } from "./auth.validation.js";
 import {
   normalizeNotificationPreferences,
@@ -31,6 +33,14 @@ function generateVerificationCode(): string {
   return crypto.randomInt(0, 1_000_000).toString().padStart(6, "0");
 }
 
+async function issueVerificationCode(user: UserDocument) {
+  const code = generateVerificationCode();
+  user.emailVerificationCodeHash = await bcrypt.hash(code, SALT_ROUNDS);
+  user.emailVerificationExpiresAt = new Date(Date.now() + VERIFICATION_CODE_TTL_MS);
+  await authRepository.save(user);
+  await sendVerificationEmail(user.email, code, user.locale);
+}
+
 function issueTokenPair(user: UserDocument) {
   const accessToken = signAccessToken({ sub: user.id, role: user.role });
   const refreshToken = signRefreshToken({ sub: user.id, tokenVersion: user.refreshTokenVersion ?? 0 });
@@ -39,9 +49,18 @@ function issueTokenPair(user: UserDocument) {
 
 export const authService = {
   async register(input: RegisterInput) {
-    const existing = await authRepository.findByEmail(input.email);
+    const existing = await authRepository.findByEmail(input.email, true);
     if (existing) {
-      throw AppError.conflict("An account with this email already exists.", "EMAIL_EXISTS");
+      // Allow re-registering an active, unverified account so interrupted signups can resume OTP verification.
+      if (existing.isEmailVerified || existing.status !== "active") {
+        throw AppError.conflict("An account with this email already exists.", "EMAIL_EXISTS");
+      }
+
+      existing.passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
+      existing.locale = input.locale;
+      await issueVerificationCode(existing);
+
+      return { userId: existing.id, email: existing.email };
     }
 
     const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
@@ -51,12 +70,7 @@ export const authService = {
       locale: input.locale,
     });
 
-    const code = generateVerificationCode();
-    user.emailVerificationCodeHash = await bcrypt.hash(code, SALT_ROUNDS);
-    user.emailVerificationExpiresAt = new Date(Date.now() + VERIFICATION_CODE_TTL_MS);
-    await authRepository.save(user);
-
-    await sendVerificationEmail(user.email, code, user.locale);
+    await issueVerificationCode(user);
 
     return { userId: user.id, email: user.email };
   },
@@ -90,11 +104,7 @@ export const authService = {
     if (!user) throw AppError.notFound("No account found for this email.");
     if (user.isEmailVerified) throw AppError.conflict("This email is already verified.");
 
-    const code = generateVerificationCode();
-    user.emailVerificationCodeHash = await bcrypt.hash(code, SALT_ROUNDS);
-    user.emailVerificationExpiresAt = new Date(Date.now() + VERIFICATION_CODE_TTL_MS);
-    await authRepository.save(user);
-    await sendVerificationEmail(user.email, code, user.locale);
+    await issueVerificationCode(user);
   },
 
   async login(input: LoginInput) {
@@ -258,6 +268,7 @@ export const authService = {
     user.phone = undefined;
     user.bio = undefined;
     user.workerProfile = undefined;
+    user.set("savedAddresses", []);
 
     user.rating = {
       average: 0,
@@ -286,6 +297,7 @@ export const authService = {
     user.passwordResetCodeHash = undefined;
     user.passwordResetExpiresAt = undefined;
     user.refreshTokenVersion = (user.refreshTokenVersion ?? 0) + 1;
+    user.pushTokens = [];
 
     user.status = "deleted";
     user.deletedAt = new Date();
@@ -299,7 +311,7 @@ export const authService = {
 
     user.firstName = input.firstName;
     user.lastName = input.lastName;
-    if (input.photoUrl) user.photoUrl = input.photoUrl;
+    if (input.photoUrl !== undefined) user.photoUrl = input.photoUrl ?? undefined;
     if (input.phone) user.phone = input.phone;
 
     await authRepository.save(user);
@@ -341,6 +353,36 @@ export const authService = {
     return toPublicUser(user);
   },
 
+  async saveAddress(userId: string, slot: SavedAddressSlotInput, input: SavedAddressInput) {
+    const user = await authRepository.findById(userId);
+    if (!user) throw AppError.notFound("Account not found.");
+
+    const nextAddress = { slot, ...input };
+    user.set("savedAddresses", [
+      ...(user.savedAddresses ?? []).filter((address) => address.slot !== slot),
+      nextAddress,
+    ]);
+    await authRepository.save(user);
+    return toPublicUser(user);
+  },
+
+  async deleteSavedAddress(userId: string, slot: SavedAddressSlotInput) {
+    const user = await authRepository.findById(userId);
+    if (!user) throw AppError.notFound("Account not found.");
+
+    user.set("savedAddresses", (user.savedAddresses ?? []).filter((address) => address.slot !== slot));
+    await authRepository.save(user);
+    return toPublicUser(user);
+  },
+
+  async registerPushToken(userId: string, token: string) {
+    await authRepository.registerPushToken(userId, token);
+  },
+
+  async unregisterPushToken(userId: string, token: string) {
+    await authRepository.unregisterPushToken(userId, token);
+  },
+
   async getMe(userId: string) {
     const user = await authRepository.findById(userId);
     if (!user) throw AppError.notFound();
@@ -363,6 +405,12 @@ export function toPublicUser(user: UserDocument) {
     rating: user.rating,
     workerProfile: user.workerProfile,
     notificationPrefs: normalizeNotificationPreferences(user.notificationPrefs),
+    savedAddresses: (user.savedAddresses ?? []).filter((address) => address.location).map((address) => ({
+      slot: address.slot,
+      address: address.address,
+      addressDetails: address.addressDetails ?? "",
+      location: { lat: address.location!.lat, lng: address.location!.lng },
+    })),
     subscriptionTier: user.subscriptionTier,
     isEmailVerified: user.isEmailVerified,
     createdAt: user.createdAt,

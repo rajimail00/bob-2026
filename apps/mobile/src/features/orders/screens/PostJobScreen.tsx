@@ -47,6 +47,8 @@ import { getApiErrorMessage } from "@/lib/apiClient";
 import type { SupportedLocale } from "@/lib/i18n";
 import { useCurrentLocation } from "@/lib/useCurrentLocation";
 import type { OrdersStackParamList } from "@/navigation/types";
+import { useAuthStore } from "@/features/auth/store/authStore";
+import type { SavedAddressSlot } from "@/features/auth/types/auth.types";
 import { LocationPickerMap } from "../components/LocationPickerMap";
 import { searchPrecisePlace } from "../api/location.api";
 import { MediaPicker } from "../components/MediaPicker";
@@ -60,6 +62,7 @@ import {
 import {
   buildJobMutationInput,
   canSubmitRepost,
+  combineJobAddress,
   getEditJobFormState,
   getRepostJobDetailParams,
   getRepostJobFormState,
@@ -72,7 +75,6 @@ const PAYMENT_OPTIONS = ["cash", "paypal", "both"] as const;
 const DATE_PICKER_BRAND_COLOR = color.brand500;
 const DATE_PICKER_DAY_SIZE = 36;
 const HOUR_OPTIONS = Array.from({ length: 12 }, (_, index) => String(index + 1));
-const HOUR_OPTIONS_24 = Array.from({ length: 24 }, (_, index) => String(index).padStart(2, "0"));
 const MINUTE_OPTIONS = Array.from({ length: 12 }, (_, index) => String(index * 5).padStart(2, "0"));
 const MERIDIEM_OPTIONS = ["AM", "PM"] as const;
 const TIME_PICKER_CLOCK_SIZE = 260;
@@ -101,6 +103,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
   // Edit/repost modes start from persisted coordinates and never substitute the phone's
   // current location. The Provider can still move the map intentionally.
   const currentLocation = useCurrentLocation(!isExistingJobMode);
+  const savedAddresses = useAuthStore((state) => state.user?.savedAddresses ?? []);
   const [editLocation, setEditLocation] = useState<
     | { status: "loading" }
     | { status: "granted"; coords: { lng: number; lat: number } }
@@ -112,7 +115,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
   const initializedEditJobId = useRef<string | null>(null);
   const submitInFlight = useRef(false);
   const formScrollRef = useRef<ScrollView>(null);
-  const formFieldOffsets = useRef({ schedule: 0, address: 0, budget: 0 });
+  const formFieldOffsets = useRef({ description: 0, schedule: 0, address: 0, addressDetails: 0, budget: 0 });
   const formScrollOffset = useRef(0);
   const pendingMediaScrollRestore = useRef<number | null>(null);
   const focusScrollTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -148,6 +151,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
       title: "",
       description: "",
       address: "",
+      addressDetails: "",
       date: new Date(),
       peopleNeeded: 1,
       budget: 0,
@@ -159,6 +163,16 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
 
   const values = watch();
   const selectedCategory = categoriesQuery.data?.find((category) => category._id === values.categoryId);
+
+  const useSavedAddress = (slot: SavedAddressSlot) => {
+    const saved = savedAddresses.find((item) => item.slot === slot);
+    if (!saved) return;
+    setLocation({ status: "granted", coords: saved.location });
+    setValue("address", saved.address, { shouldDirty: true, shouldValidate: true });
+    setValue("addressDetails", saved.addressDetails ?? "", { shouldDirty: true, shouldValidate: true });
+    setLocationValidationError(false);
+    clearErrors(["address", "addressDetails"]);
+  };
 
   const scrollFocusedInput = useCallback((input: TextInput | null) => {
     if (!input) return;
@@ -257,7 +271,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
   const STEP_FIELDS: (keyof PostJobFormValues)[][] = [
     ["categoryId"],
     ["title", "description"],
-    ["address", "peopleNeeded", "budget"],
+    ["address", "addressDetails", "peopleNeeded", "budget"],
     ["recurrence", "paymentPreference"],
     [],
   ];
@@ -493,7 +507,11 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                   <Text variant="label">{t("postJob.mediaOptional")}</Text>
                   <MediaPicker media={media} onChange={handleMediaChange} />
                 </YStack>
-                <View>
+                <View
+                  onLayout={(event) => {
+                    formFieldOffsets.current.description = event.nativeEvent.layout.y;
+                  }}
+                >
                   <Controller
                     control={control}
                     name="title"
@@ -514,10 +532,11 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                     name="description"
                     render={({ field }) => (
                       <Input
-                        label={t("postJob.descriptionLabel")}
+                        label={t("postJob.descriptionOptionalLabel")}
                         value={field.value}
                         onChangeText={field.onChange}
                         onBlur={field.onBlur}
+                        onFocus={() => scrollFieldIntoView("description")}
                         multiline
                         numberOfLines={4}
                         style={{ height: 110, textAlignVertical: "top" }}
@@ -625,6 +644,24 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                 >
                   <YStack gap="$2">
                     <Text variant="label">{t("postJob.addressLabel")}</Text>
+                    {savedAddresses.length ? (
+                      <YStack gap="$2">
+                        <Text variant="caption" muted>{t("savedAddresses.use")}</Text>
+                        <XStack gap="$2" flexWrap="wrap">
+                          {savedAddresses.map((saved) => (
+                            <Pressable
+                              key={saved.slot}
+                              onPress={() => useSavedAddress(saved.slot)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`${t(`savedAddresses.${saved.slot}`)}: ${saved.address}`}
+                              style={{ borderWidth: 1, borderColor: "#4F8266", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8 }}
+                            >
+                              <Text variant="small" color="$primary">{t(`savedAddresses.${saved.slot}`)}</Text>
+                            </Pressable>
+                          ))}
+                        </XStack>
+                      </YStack>
+                    ) : null}
                     {location.status === "granted" ? (
                       <Controller
                         control={control}
@@ -669,6 +706,28 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                       </Text>
                     ) : null}
                   </YStack>
+                </View>
+
+                <View
+                  onLayout={(event) => {
+                    formFieldOffsets.current.addressDetails = event.nativeEvent.layout.y;
+                  }}
+                >
+                  <Controller
+                    control={control}
+                    name="addressDetails"
+                    render={({ field }) => (
+                      <Input
+                        label={t("postJob.addressDetailsLabel")}
+                        placeholder={t("postJob.addressDetailsPlaceholder")}
+                        value={field.value ?? ""}
+                        onChangeText={field.onChange}
+                        onBlur={field.onBlur}
+                        onFocus={() => scrollFieldIntoView("addressDetails")}
+                        maxLength={200}
+                      />
+                    )}
+                  />
                 </View>
 
                 <YStack gap="$2">
@@ -835,7 +894,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                   <XStack alignItems="flex-start" gap="$2">
                     <Ionicons name="location-outline" size={16} color="#4F8266" style={{ marginTop: 2 }} />
                     <Text variant="body" flex={1}>
-                      {values.address}
+                      {combineJobAddress(values.address, values.addressDetails)}
                     </Text>
                   </XStack>
                   <IconValue icon="card-outline" value={t("postJob.paymentReview", { method: t(`postJob.payment.${values.paymentPreference}`) })} muted />
@@ -1072,18 +1131,14 @@ function BrandTimePicker({
 }: BrandTimePickerProps) {
   const { t } = useTranslation();
   const [clockMode, setClockMode] = useState<"hour" | "minute">("hour");
-  const uses12HourClock = localeUses12HourClock(locale);
-  const selectedHour = uses12HourClock
-    ? getDisplayHour(selectedTime)
-    : String(selectedTime.getHours()).padStart(2, "0");
+  const selectedHour = getDisplayHour(selectedTime);
   const selectedMinute = String(selectedTime.getMinutes()).padStart(2, "0");
   const selectedMeridiem = getMeridiem(selectedTime);
   const clockOptions = clockMode === "hour"
-    ? (uses12HourClock ? HOUR_OPTIONS : HOUR_OPTIONS_24)
+    ? HOUR_OPTIONS
     : MINUTE_OPTIONS;
   const selectedClockValue = clockMode === "hour" ? selectedHour : selectedMinute;
   const handAngle = getClockAngle(clockMode, selectedClockValue);
-  const usesHourGrid = clockMode === "hour" && !uses12HourClock;
 
   useEffect(() => {
     if (visible) setClockMode("hour");
@@ -1126,7 +1181,7 @@ function BrandTimePicker({
                   </Pressable>
                 </XStack>
 
-                {uses12HourClock ? <YStack gap="$2" alignItems="center">
+                <YStack gap="$2" alignItems="center">
                   {MERIDIEM_OPTIONS.map((meridiem) => {
                     const isSelected = selectedMeridiem === meridiem;
                     const localizedMeridiem = getLocalizedMeridiem(locale, meridiem);
@@ -1149,40 +1204,38 @@ function BrandTimePicker({
                       </Pressable>
                     );
                   })}
-                </YStack> : null}
+                </YStack>
               </XStack>
             </YStack>
 
             <YStack padding="$4" gap="$3" alignItems="center">
-              <View style={usesHourGrid ? styles.timePickerHourGrid : styles.timePickerClockFace}>
-                {!usesHourGrid ? <View
+              <View style={styles.timePickerClockFace}>
+                <View
                   style={[
                     styles.timePickerHand,
                     {
                       transform: [{ rotate: `${handAngle}deg` }],
                     },
                   ]}
-                /> : null}
-                {!usesHourGrid ? <View style={styles.timePickerCenterDot} /> : null}
+                />
+                <View style={styles.timePickerCenterDot} />
 
                 {clockOptions.map((option) => {
                   const isSelected = selectedClockValue === option;
-                  const position = usesHourGrid ? null : getClockOptionPosition(clockMode, option);
+                  const position = getClockOptionPosition(clockMode, option);
 
                   return (
                     <Pressable
                       key={option}
                       style={[
-                        usesHourGrid ? styles.timePickerHourGridNumber : styles.timePickerNumber,
+                        styles.timePickerNumber,
                         position,
                         isSelected ? styles.timePickerNumberSelected : null,
                       ]}
                       onPress={() => {
                         if (clockMode === "hour") {
                           onSelectTime(
-                            uses12HourClock
-                              ? setTimeHour(selectedTime, option)
-                              : setTimeHour24(selectedTime, option)
+                            setTimeHour(selectedTime, option)
                           );
                           setClockMode("minute");
                         } else {
@@ -1260,16 +1313,6 @@ function setTimeHour(time: Date, hourValue: string) {
   const hour = Number(hourValue) % 12;
   updated.setHours(getMeridiem(time) === "PM" ? hour + 12 : hour);
   return updated;
-}
-
-function setTimeHour24(time: Date, hourValue: string) {
-  const updated = new Date(time);
-  updated.setHours(Number(hourValue));
-  return updated;
-}
-
-function localeUses12HourClock(locale: SupportedLocale) {
-  return new Intl.DateTimeFormat(locale, { hour: "numeric" }).resolvedOptions().hour12 ?? false;
 }
 
 function getLocalizedMeridiem(
@@ -1364,24 +1407,6 @@ const styles = StyleSheet.create({
     height: TIME_PICKER_CLOCK_SIZE,
     position: "relative",
     width: TIME_PICKER_CLOCK_SIZE,
-  },
-  timePickerHourGrid: {
-    alignContent: "center",
-    backgroundColor: color.neutral100,
-    borderRadius: 16,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    height: TIME_PICKER_CLOCK_SIZE,
-    justifyContent: "center",
-    padding: 10,
-    width: TIME_PICKER_CLOCK_SIZE,
-  },
-  timePickerHourGridNumber: {
-    alignItems: "center",
-    borderRadius: 20,
-    height: 40,
-    justifyContent: "center",
-    width: "25%",
   },
   timePickerHand: {
     backgroundColor: color.brand500,

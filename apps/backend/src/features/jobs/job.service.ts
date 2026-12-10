@@ -1,7 +1,9 @@
-import type { ClientSession } from "mongoose";
+import { Types, type ClientSession } from "mongoose";
 import { AppError } from "../../lib/errors.js";
 import { isMongoTransactionConflict, withMongoTransaction } from "../../lib/transactions.js";
 import { applicationRepository } from "../applications/application.repository.js";
+import { authRepository } from "../auth/auth.repository.js";
+import { CategoryModel } from "../categories/category.model.js";
 import type { NotificationDocument } from "../notifications/notification.model.js";
 import {
   createNotificationRecord,
@@ -76,11 +78,44 @@ async function emitDeliveries(deliveries: NotificationDelivery[]) {
   );
 }
 
+/** Resolves saved worker categories (ObjectIds or legacy slugs) into Category ObjectId strings. */
+async function resolveWorkerCategoryIds(workerCategories: string[]): Promise<string[]> {
+  const objectIds: string[] = [];
+  const slugs: string[] = [];
+
+  for (const entry of workerCategories) {
+    if (Types.ObjectId.isValid(entry)) {
+      objectIds.push(entry);
+    } else if (entry.trim()) {
+      slugs.push(entry.trim());
+    }
+  }
+
+  if (slugs.length === 0) return objectIds;
+
+  const matchedBySlug = await CategoryModel.find({
+    slug: { $in: slugs },
+    deletedAt: { $exists: false },
+  }).select("_id");
+
+  return [...new Set([...objectIds, ...matchedBySlug.map((category) => category._id.toString())])];
+}
+
 export const jobService = {
   transitionStatus: transitionJobStatus,
 
-  list(query: ListJobsQuery) {
-    return jobRepository.list(query);
+  async list(query: ListJobsQuery, requesterId?: string) {
+    let allowedCategoryIds: string[] | undefined;
+
+    if (requesterId) {
+      const requester = await authRepository.findById(requesterId);
+      const workerCategories = requester?.workerProfile?.categories ?? [];
+      if (workerCategories.length > 0) {
+        allowedCategoryIds = await resolveWorkerCategoryIds(workerCategories);
+      }
+    }
+
+    return jobRepository.list(query, requesterId, allowedCategoryIds);
   },
 
   async getById(id: string) {

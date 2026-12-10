@@ -7,7 +7,9 @@ const applicationSchema = new Schema(
   {
     jobId: { type: Schema.Types.ObjectId, ref: "Job", required: true, index: true },
     workerId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
-    message: { type: String, required: true, trim: true, maxlength: 1000 },
+    // A voice note may be the entire application, so the API validation enforces
+    // "message OR voice note" rather than requiring this field by itself.
+    message: { type: String, trim: true, maxlength: 1000, default: "" },
     voiceNoteUrl: { type: String },
     status: { type: String, enum: APPLICATION_STATUSES, default: "pending" },
   },

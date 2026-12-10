@@ -71,8 +71,167 @@ describe("jobs", () => {
     expect(listRes.body.total).toBe(1);
     expect(listRes.body.items[0].title).toBe("Need a dog sitter");
 
+    const ownerListRes = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${accessToken}`)
+      .query({ lng: 13.4, lat: 52.5, radiusKm: 18 });
+    expect(ownerListRes.status).toBe(200);
+    expect(ownerListRes.body.total).toBe(0);
+
+    const otherClient = await createVerifiedClient("other-client@example.com");
+    const otherClientListRes = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${otherClient.accessToken}`)
+      .query({ lng: 13.4, lat: 52.5, radiusKm: 18 });
+    expect(otherClientListRes.status).toBe(200);
+    expect(otherClientListRes.body.total).toBe(1);
+    expect(otherClientListRes.body.items[0].title).toBe("Need a dog sitter");
+
     const farListRes = await request(app).get("/api/v1/jobs").query({ lng: 2.35, lat: 48.85, radiusKm: 18 });
     expect(farListRes.body.total).toBe(0);
+  });
+
+  it("restricts job search results to a worker profile's selected categories", async () => {
+    const plumbing = await CategoryModel.create({
+      slug: "plumbing",
+      icon: "wrench",
+      name: { en: "Plumbing", de: "Sanitaer", es: "Fontaneria", fr: "Plomberie" },
+      order: 1,
+    });
+
+    const client = await createVerifiedClient("category-client@example.com");
+    const worker = await createVerifiedClient("category-worker@example.com");
+
+    await request(app)
+      .post("/api/v1/auth/worker-profile")
+      .set("Authorization", `Bearer ${worker.accessToken}`)
+      .send({ categories: [categoryId], serviceHours: "standard" });
+
+    const cleaningJob = await request(app)
+      .post("/api/v1/jobs")
+      .set("Authorization", `Bearer ${client.accessToken}`)
+      .send({
+        categoryId,
+        title: "Clean kitchen",
+        location: { lng: 13.405, lat: 52.52 },
+        address: "Berlin",
+        date: new Date(Date.now() + 3_600_000).toISOString(),
+        budget: 90,
+      });
+    expect(cleaningJob.status).toBe(201);
+
+    const plumbingJob = await request(app)
+      .post("/api/v1/jobs")
+      .set("Authorization", `Bearer ${client.accessToken}`)
+      .send({
+        categoryId: plumbing.id,
+        title: "Fix sink leak",
+        location: { lng: 13.405, lat: 52.52 },
+        address: "Berlin",
+        date: new Date(Date.now() + 3_600_000).toISOString(),
+        budget: 140,
+      });
+    expect(plumbingJob.status).toBe(201);
+
+    // Default search without explicit categoryId only returns the worker's selected category.
+    const defaultList = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${worker.accessToken}`)
+      .query({ lng: 13.4, lat: 52.5, radiusKm: 18 });
+    expect(defaultList.status).toBe(200);
+    expect(defaultList.body.total).toBe(1);
+    expect(defaultList.body.items[0].title).toBe("Clean kitchen");
+
+    // Requesting a category outside the worker's profile returns no jobs.
+    const disallowedFilter = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${worker.accessToken}`)
+      .query({ categoryId: plumbing.id });
+    expect(disallowedFilter.status).toBe(200);
+    expect(disallowedFilter.body.total).toBe(0);
+    expect(disallowedFilter.body.items).toEqual([]);
+
+    // Mixed category filters intersect with the worker's selected categories.
+    const mixedFilter = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${worker.accessToken}`)
+      .query({ categoryId: `${categoryId},${plumbing.id}` });
+    expect(mixedFilter.status).toBe(200);
+    expect(mixedFilter.body.total).toBe(1);
+    expect(mixedFilter.body.items[0].title).toBe("Clean kitchen");
+
+    // Legacy slug-based worker profile categories are also resolved and enforced.
+    await UserModel.findByIdAndUpdate(worker.userId, {
+      "workerProfile.categories": ["plumbing"],
+    });
+    const slugBasedList = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${worker.accessToken}`)
+      .query({ lng: 13.4, lat: 52.5, radiusKm: 18 });
+    expect(slugBasedList.status).toBe(200);
+    expect(slugBasedList.body.total).toBe(1);
+    expect(slugBasedList.body.items[0].title).toBe("Fix sink leak");
+  });
+
+  it("prioritizes emergency jobs first and filters cleanly with emergency=true or emergency=false", async () => {
+    const client = await createVerifiedClient("emergency-client@example.com");
+    const worker = await createVerifiedClient("emergency-worker@example.com");
+
+    const emergencyRes = await request(app)
+      .post("/api/v1/jobs")
+      .set("Authorization", `Bearer ${client.accessToken}`)
+      .send({
+        categoryId,
+        title: "Burst pipe emergency",
+        location: { lng: 13.405, lat: 52.52 },
+        address: "Berlin",
+        date: new Date(Date.now() + 3_600_000).toISOString(),
+        budget: 150,
+        isEmergency: true,
+      });
+    expect(emergencyRes.status).toBe(201);
+
+    // Posted later than the emergency job, so createdAt is newer.
+    const regularRes = await request(app)
+      .post("/api/v1/jobs")
+      .set("Authorization", `Bearer ${client.accessToken}`)
+      .send({
+        categoryId,
+        title: "Routine window clean",
+        location: { lng: 13.405, lat: 52.52 },
+        address: "Berlin",
+        date: new Date(Date.now() + 7_200_000).toISOString(),
+        budget: 80,
+        isEmergency: false,
+      });
+    expect(regularRes.status).toBe(201);
+
+    const prioritized = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${worker.accessToken}`);
+    expect(prioritized.status).toBe(200);
+    expect(prioritized.body.items.map((job: { title: string }) => job.title)).toEqual([
+      "Burst pipe emergency",
+      "Routine window clean",
+    ]);
+
+    const onlyEmergency = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${worker.accessToken}`)
+      .query({ emergency: "true" });
+    expect(onlyEmergency.status).toBe(200);
+    expect(onlyEmergency.body.items.map((job: { title: string }) => job.title)).toEqual([
+      "Burst pipe emergency",
+    ]);
+
+    const onlyRegular = await request(app)
+      .get("/api/v1/jobs")
+      .set("Authorization", `Bearer ${worker.accessToken}`)
+      .query({ emergency: "false" });
+    expect(onlyRegular.status).toBe(200);
+    expect(onlyRegular.body.items.map((job: { title: string }) => job.title)).toEqual([
+      "Routine window clean",
+    ]);
   });
 
   it("rejects job creation with an invalid payload", async () => {
@@ -82,6 +241,24 @@ describe("jobs", () => {
       .set("Authorization", `Bearer ${accessToken}`)
       .send({ categoryId, title: "ab", description: "too short" });
     expect(res.status).toBe(400);
+  });
+
+  it("allows creating a job without a description", async () => {
+    const { accessToken } = await createVerifiedClient("optional-description@example.com");
+    const response = await request(app)
+      .post("/api/v1/jobs")
+      .set("Authorization", `Bearer ${accessToken}`)
+      .send({
+        categoryId,
+        title: "Description is optional",
+        location: { lng: 13.405, lat: 52.52 },
+        address: "Berlin",
+        date: new Date(Date.now() + 3_600_000).toISOString(),
+        budget: 50,
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.job.description).toBe("");
   });
 
   it("returns 409 for a forbidden active -> completed transition", async () => {
@@ -595,7 +772,7 @@ describe("jobs", () => {
     const listingResponse = await request(app).get("/api/v1/jobs").query({
       lng: 13.41,
       lat: 52.51,
-      radiusKm: 1,
+      radiusKm: 5,
       search: "Updated active",
     });
     expect(listingResponse.body.total).toBe(1);

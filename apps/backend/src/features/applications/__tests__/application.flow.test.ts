@@ -84,6 +84,29 @@ describe("applications + job lifecycle", () => {
     expect(res.status).toBe(400);
   });
 
+  it("accepts a voice-note-only application but rejects an entirely empty one", async () => {
+    const categoryId = await createCategory();
+    const client = await createVerifiedUser("voice-client@example.com");
+    const worker = await createVerifiedUser("voice-worker@example.com");
+    await setWorkerProfile(worker.accessToken, categoryId);
+    const jobId = await createJob(client.accessToken, categoryId);
+
+    const voiceOnly = await request(app)
+      .post(`/api/v1/jobs/${jobId}/applications`)
+      .set("Authorization", `Bearer ${worker.accessToken}`)
+      .send({ message: "", voiceNoteUrl: "https://example.com/voice-note.m4a" });
+    expect(voiceOnly.status).toBe(201);
+    expect(voiceOnly.body.application.message).toBe("");
+
+    const secondWorker = await createVerifiedUser("empty-worker@example.com");
+    await setWorkerProfile(secondWorker.accessToken, categoryId);
+    const empty = await request(app)
+      .post(`/api/v1/jobs/${jobId}/applications`)
+      .set("Authorization", `Bearer ${secondWorker.accessToken}`)
+      .send({ message: "" });
+    expect(empty.status).toBe(400);
+  });
+
   it("rejects a duplicate application from the same worker", async () => {
     const categoryId = await createCategory();
     const client = await createVerifiedUser("client3@example.com");

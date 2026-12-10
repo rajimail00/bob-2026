@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Alert } from "react-native";
 import { XStack, YStack } from "tamagui";
+import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Screen } from "@/components/ui/Screen";
@@ -26,7 +27,6 @@ import { RatingForm } from "@/features/reviews/components/RatingForm";
 import { getApiErrorMessage } from "@/lib/apiClient";
 import type { SupportedLocale } from "@/lib/i18n";
 import { IconValue } from "../components/IconValue";
-import { JobCountdown } from "../components/JobCountdown";
 import { MediaCarousel } from "../components/MediaCarousel";
 import { ReportProblemModal, type ProblemReason } from "../components/ReportProblemModal";
 import { useCancelJob, useCompleteJob, useDeleteJob, useJob, useReportProblem } from "../hooks/useJobs";
@@ -117,6 +117,24 @@ export function JobDetailScreen({ route, navigation }: Props) {
   const hasWorkerProfile = Boolean(user?.workerProfile);
   const myApplication = (myApplicationsQuery.data ?? []).find((a) => a.jobId._id === jobId);
   const pendingApplicantsCount = (applicantsQuery.data ?? []).filter((a) => a.status === "pending").length;
+  const clientName =
+    `${job.clientId.firstName ?? ""} ${job.clientId.lastName ?? ""}`.trim() ||
+    t("jobDetail.clientFallback");
+  const canOwnerChat = Boolean(isOwner && job.status !== "active" && job.assignedWorkerId);
+  const canWorkerChat = Boolean(
+    !isOwner
+    && user?.id
+    && (
+      isAssignedWorker
+      || (
+        myApplication
+        && myApplication.status !== "declined"
+        && myApplication.status !== "rejected"
+        && job.status !== "cancelled"
+        && job.status !== "expired"
+      )
+    )
+  );
 
   const handleReportProblem = async (reason: ProblemReason) => {
     setIsProblemModalOpen(false);
@@ -141,6 +159,7 @@ export function JobDetailScreen({ route, navigation }: Props) {
             {isOwner && job.status === "active" && pendingApplicantsCount > 0 ? (
               <NotificationBell count={pendingApplicantsCount} />
             ) : null}
+            {job.isEmergency ? <StatusPill label={t("jobs.urgent")} tone="danger" /> : null}
             <StatusPill label={t(`jobs.status.${job.status}`)} tone={STATUS_TONE[job.status]} />
           </XStack>
         </XStack>
@@ -208,13 +227,32 @@ export function JobDetailScreen({ route, navigation }: Props) {
           <IconValue icon="time-outline" value={t("jobDetail.posted", { date: new Date(job.createdAt).toLocaleDateString(locale) })} muted />
         </Card>
 
-        {job.status === "assigned" ? (
-          <Card alignItems="center">
-            <JobCountdown targetDate={job.date} />
+        {!isOwner ? (
+          <Card gap="$2">
+            <Text variant="label" muted>
+              {t("jobDetail.postedBy")}
+            </Text>
+            <XStack alignItems="center" gap="$3">
+              <Avatar uri={job.clientId.photoUrl} name={clientName} size={48} />
+              <YStack flex={1} gap="$1">
+                <Text variant="body" fontWeight="600">
+                  {clientName}
+                </Text>
+                <XStack alignItems="center" gap="$1">
+                  <Ionicons name="star" size={14} color="#4F8266" />
+                  <Text variant="small" muted>
+                    {t("applicant.rating", {
+                      average: (job.clientId.rating?.average ?? 0).toFixed(1),
+                      count: job.clientId.rating?.count ?? 0,
+                    })}
+                  </Text>
+                </XStack>
+              </YStack>
+            </XStack>
           </Card>
         ) : null}
 
-        {(isOwner || isAssignedWorker) && job.status !== "active" && job.assignedWorkerId ? (
+        {canOwnerChat || canWorkerChat ? (
           <Button
             variant="outline"
             onPress={() =>
@@ -536,6 +574,9 @@ function WorkerActions({
       return (
         <YStack gap="$3">
           <Text variant="h4">{t("jobDetail.offerReceived")}</Text>
+          <Text variant="small" muted>
+            {t("jobDetail.offerChatHint")}
+          </Text>
           {respondError ? (
             <Text variant="small" color="$danger">
               {respondError}
