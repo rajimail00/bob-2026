@@ -39,7 +39,6 @@ export type ProfileStackParamList = {
   ProfileCategories: undefined;
   ProfileEdit: undefined;
   ProfileNotifications: undefined;
-  SavedAddresses: undefined;
 };
 
 export type MainTabParamList = {

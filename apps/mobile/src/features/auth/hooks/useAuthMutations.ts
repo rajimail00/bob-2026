@@ -4,7 +4,7 @@ import { setAppLocale } from "@/lib/i18n";
 import { unregisterStoredPushToken } from "@/features/notifications/lib/pushNotifications";
 import { authApi } from "../api/auth.api";
 import { useAuthStore } from "../store/authStore";
-import type { AuthUser, Locale, NotificationPreferences, SavedAddress, SavedAddressSlot } from "../types/auth.types";
+import type { AuthUser, Locale, NotificationPreferences, SavedAddress } from "../types/auth.types";
 
 export function useRegister() {
   return useMutation({
@@ -181,11 +181,15 @@ function useUserUpdateMutation<TInput>(mutationFn: (input: TInput) => Promise<Au
 }
 
 export function useSaveAddress() {
-  return useUserUpdateMutation(({ slot, address }: { slot: SavedAddressSlot; address: Omit<SavedAddress, "slot"> }) =>
+  return useUserUpdateMutation(({ slot, address }: { slot: string; address: Omit<SavedAddress, "slot"> }) =>
     authApi.saveAddress(slot, address)
   );
 }
 
+export function useCreateSavedAddress() {
+  return useUserUpdateMutation((address: Omit<SavedAddress, "slot">) => authApi.createSavedAddress(address));
+}
+
 export function useDeleteSavedAddress() {
-  return useUserUpdateMutation((slot: SavedAddressSlot) => authApi.deleteSavedAddress(slot));
+  return useUserUpdateMutation((slot: string) => authApi.deleteSavedAddress(slot));
 }

@@ -76,7 +76,9 @@ const notificationPrefsSchema = new Schema(
 
 const savedAddressSchema = new Schema(
   {
-    slot: { type: String, enum: SAVED_ADDRESS_SLOTS, required: true },
+    // Fixed entries use home/work/other; custom entries use a generated custom_<uuid> key.
+    slot: { type: String, required: true, trim: true, maxlength: 100 },
+    label: { type: String, trim: true, maxlength: 60 },
     address: { type: String, required: true, trim: true, maxlength: 300 },
     addressDetails: { type: String, trim: true, maxlength: 200, default: "" },
     location: {

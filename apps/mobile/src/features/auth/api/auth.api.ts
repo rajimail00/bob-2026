@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/apiClient";
-import type { AuthUser, Locale, NotificationPreferences, SavedAddress, SavedAddressSlot, TokenPair } from "../types/auth.types";
+import type { AuthUser, Locale, NotificationPreferences, SavedAddress, TokenPair } from "../types/auth.types";
 
 export const authApi = {
   async register(input: { email: string; password: string; locale: Locale }) {
@@ -65,12 +65,17 @@ export const authApi = {
     return data.user;
   },
 
-  async saveAddress(slot: SavedAddressSlot, input: Omit<SavedAddress, "slot">) {
+  async saveAddress(slot: string, input: Omit<SavedAddress, "slot">) {
     const { data } = await apiClient.put<{ user: AuthUser }>(`/auth/saved-addresses/${slot}`, input);
     return data.user;
   },
 
-  async deleteSavedAddress(slot: SavedAddressSlot) {
+  async createSavedAddress(input: Omit<SavedAddress, "slot">) {
+    const { data } = await apiClient.post<{ user: AuthUser }>("/auth/saved-addresses", input);
+    return data.user;
+  },
+
+  async deleteSavedAddress(slot: string) {
     const { data } = await apiClient.delete<{ user: AuthUser }>(`/auth/saved-addresses/${slot}`);
     return data.user;
   },
