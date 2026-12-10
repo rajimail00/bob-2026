@@ -165,16 +165,15 @@ export function ProfileSettingsScreen({ navigation }: Props) {
 
           <SettingsPair>
             <SettingsAction icon="notifications-outline" label={t("notificationPreferences.shortTitle")} onPress={() => navigation.navigate("ProfileNotifications")} />
-            <SettingsAction icon="location-outline" label={t("savedAddresses.title")} onPress={() => navigation.navigate("SavedAddresses")} />
-          </SettingsPair>
-
-          <SettingsPair>
             <SettingsAction icon="share-social-outline" label={t("profile.invite")} onPress={() => setInviteModalOpen(true)} />
-            <SettingsAction icon="heart-outline" label={t("profile.feedback")} onPress={() => setFeedbackModalOpen(true)} />
           </SettingsPair>
 
           <SettingsPair>
+            <SettingsAction icon="heart-outline" label={t("profile.feedback")} onPress={() => setFeedbackModalOpen(true)} />
             <SettingsAction icon="help-circle-outline" label={t("profile.help")} onPress={() => void openEmail(t("profileFlow.helpSubject"))} />
+          </SettingsPair>
+
+          <SettingsPair>
             <SettingsAction icon="document-text-outline" label={t("profile.privacyPolicy")} onPress={() => void openPrivacyPolicy()} />
           </SettingsPair>
         </YStack>

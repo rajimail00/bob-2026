@@ -17,10 +17,12 @@ import type {
   ResetPasswordInput,
   VerifyEmailInput,
   WorkerProfileInput,
+  CreateSavedAddressInput,
   SavedAddressInput,
-  SavedAddressSlotInput,
+  SavedAddressKeyInput,
 } from "./auth.validation.js";
 import {
+  SAVED_ADDRESS_SLOTS,
   normalizeNotificationPreferences,
   type UserDocument,
 } from "./auth.model.js";
@@ -45,6 +47,10 @@ function issueTokenPair(user: UserDocument) {
   const accessToken = signAccessToken({ sub: user.id, role: user.role });
   const refreshToken = signRefreshToken({ sub: user.id, tokenVersion: user.refreshTokenVersion ?? 0 });
   return { accessToken, refreshToken };
+}
+
+function savedAddressLabel(slot: string) {
+  return ({ home: "Home", work: "Work", other: "Other" } as Record<string, string>)[slot] ?? "Saved address";
 }
 
 export const authService = {
@@ -353,11 +359,22 @@ export const authService = {
     return toPublicUser(user);
   },
 
-  async saveAddress(userId: string, slot: SavedAddressSlotInput, input: SavedAddressInput) {
+  async saveAddress(userId: string, slot: SavedAddressKeyInput, input: SavedAddressInput) {
     const user = await authRepository.findById(userId);
     if (!user) throw AppError.notFound("Account not found.");
 
-    const nextAddress = { slot, ...input };
+    const existing = (user.savedAddresses ?? []).find((address) => address.slot === slot);
+    if (!existing && !SAVED_ADDRESS_SLOTS.includes(slot as (typeof SAVED_ADDRESS_SLOTS)[number])) {
+      throw AppError.notFound("Saved address not found.");
+    }
+
+    const nextAddress = {
+      slot,
+      label: input.label ?? existing?.label ?? savedAddressLabel(slot),
+      address: input.address,
+      addressDetails: input.addressDetails,
+      location: input.location,
+    };
     user.set("savedAddresses", [
       ...(user.savedAddresses ?? []).filter((address) => address.slot !== slot),
       nextAddress,
@@ -366,7 +383,20 @@ export const authService = {
     return toPublicUser(user);
   },
 
-  async deleteSavedAddress(userId: string, slot: SavedAddressSlotInput) {
+  async createSavedAddress(userId: string, input: CreateSavedAddressInput) {
+    const user = await authRepository.findById(userId);
+    if (!user) throw AppError.notFound("Account not found.");
+
+    const slot = `custom_${crypto.randomUUID()}`;
+    user.set("savedAddresses", [
+      ...(user.savedAddresses ?? []),
+      { slot, label: input.label, address: input.address, addressDetails: input.addressDetails, location: input.location },
+    ]);
+    await authRepository.save(user);
+    return toPublicUser(user);
+  },
+
+  async deleteSavedAddress(userId: string, slot: SavedAddressKeyInput) {
     const user = await authRepository.findById(userId);
     if (!user) throw AppError.notFound("Account not found.");
 
@@ -407,6 +437,7 @@ export function toPublicUser(user: UserDocument) {
     notificationPrefs: normalizeNotificationPreferences(user.notificationPrefs),
     savedAddresses: (user.savedAddresses ?? []).filter((address) => address.location).map((address) => ({
       slot: address.slot,
+      label: address.label ?? savedAddressLabel(address.slot),
       address: address.address,
       addressDetails: address.addressDetails ?? "",
       location: { lat: address.location!.lat, lng: address.location!.lng },
@@ -415,4 +446,5 @@ export function toPublicUser(user: UserDocument) {
     isEmailVerified: user.isEmailVerified,
     createdAt: user.createdAt,
   };
+
 }

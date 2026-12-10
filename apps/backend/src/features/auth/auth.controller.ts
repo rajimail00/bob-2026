@@ -11,8 +11,9 @@ import {
   refreshSchema,
   registerSchema,
   resetPasswordSchema,
+  createSavedAddressSchema,
   savedAddressSchema,
-  savedAddressSlotSchema,
+  savedAddressKeySchema,
   verifyEmailSchema,
   workerProfileSchema,
 } from "./auth.validation.js";
@@ -104,7 +105,7 @@ export const authController = {
 
   async saveAddress(req: Request, res: Response) {
     if (!req.auth) throw AppError.unauthorized();
-    const slot = savedAddressSlotSchema.parse(req.params.slot);
+    const slot = savedAddressKeySchema.parse(req.params.slot);
     const input = savedAddressSchema.parse(req.body);
     const user = await authService.saveAddress(req.auth.userId, slot, input);
     res.status(200).json({ user });
@@ -112,9 +113,16 @@ export const authController = {
 
   async deleteSavedAddress(req: Request, res: Response) {
     if (!req.auth) throw AppError.unauthorized();
-    const slot = savedAddressSlotSchema.parse(req.params.slot);
+    const slot = savedAddressKeySchema.parse(req.params.slot);
     const user = await authService.deleteSavedAddress(req.auth.userId, slot);
     res.status(200).json({ user });
+  },
+
+  async createSavedAddress(req: Request, res: Response) {
+    if (!req.auth) throw AppError.unauthorized();
+    const input = createSavedAddressSchema.parse(req.body);
+    const user = await authService.createSavedAddress(req.auth.userId, input);
+    res.status(201).json({ user });
   },
 
   async me(req: Request, res: Response) {

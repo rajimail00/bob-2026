@@ -48,10 +48,11 @@ import type { SupportedLocale } from "@/lib/i18n";
 import { useCurrentLocation } from "@/lib/useCurrentLocation";
 import type { OrdersStackParamList } from "@/navigation/types";
 import { useAuthStore } from "@/features/auth/store/authStore";
-import type { SavedAddressSlot } from "@/features/auth/types/auth.types";
+import type { SavedAddress } from "@/features/auth/types/auth.types";
 import { LocationPickerMap } from "../components/LocationPickerMap";
 import { searchPrecisePlace } from "../api/location.api";
 import { MediaPicker } from "../components/MediaPicker";
+import { SavedAddressPickerSheet } from "../components/SavedAddressPickerSheet";
 import { StepDots } from "../components/StepDots";
 import {
   postJobSchema,
@@ -134,6 +135,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
   const [scheduleError, setScheduleError] = useState<ScheduleValidationError | null>(null);
   const [locationValidationError, setLocationValidationError] = useState(false);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  const [savedAddressPickerOpen, setSavedAddressPickerOpen] = useState(false);
 
   const {
     control,
@@ -164,15 +166,17 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
   const values = watch();
   const selectedCategory = categoriesQuery.data?.find((category) => category._id === values.categoryId);
 
-  const useSavedAddress = (slot: SavedAddressSlot) => {
-    const saved = savedAddresses.find((item) => item.slot === slot);
-    if (!saved) return;
+  const useSavedAddress = (saved: SavedAddress) => {
     setLocation({ status: "granted", coords: saved.location });
     setValue("address", saved.address, { shouldDirty: true, shouldValidate: true });
     setValue("addressDetails", saved.addressDetails ?? "", { shouldDirty: true, shouldValidate: true });
     setLocationValidationError(false);
     clearErrors(["address", "addressDetails"]);
   };
+
+  useEffect(() => {
+    if (step === 2) setSavedAddressPickerOpen(true);
+  }, [step]);
 
   const scrollFocusedInput = useCallback((input: TextInput | null) => {
     if (!input) return;
@@ -644,24 +648,9 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                 >
                   <YStack gap="$2">
                     <Text variant="label">{t("postJob.addressLabel")}</Text>
-                    {savedAddresses.length ? (
-                      <YStack gap="$2">
-                        <Text variant="caption" muted>{t("savedAddresses.use")}</Text>
-                        <XStack gap="$2" flexWrap="wrap">
-                          {savedAddresses.map((saved) => (
-                            <Pressable
-                              key={saved.slot}
-                              onPress={() => useSavedAddress(saved.slot)}
-                              accessibilityRole="button"
-                              accessibilityLabel={`${t(`savedAddresses.${saved.slot}`)}: ${saved.address}`}
-                              style={{ borderWidth: 1, borderColor: "#4F8266", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8 }}
-                            >
-                              <Text variant="small" color="$primary">{t(`savedAddresses.${saved.slot}`)}</Text>
-                            </Pressable>
-                          ))}
-                        </XStack>
-                      </YStack>
-                    ) : null}
+                    <Button variant="outline" onPress={() => setSavedAddressPickerOpen(true)}>
+                      {t("savedAddresses.changeAddress")}
+                    </Button>
                     {location.status === "granted" ? (
                       <Controller
                         control={control}
@@ -958,6 +947,13 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
           ) : null}
         </YStack>
       </KeyboardAvoidingView>
+      <SavedAddressPickerSheet
+        visible={savedAddressPickerOpen}
+        savedAddresses={savedAddresses}
+        initialCoords={location.status === "granted" ? location.coords : null}
+        onClose={() => setSavedAddressPickerOpen(false)}
+        onSelect={useSavedAddress}
+      />
     </SafeAreaView>
   );
 }

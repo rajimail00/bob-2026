@@ -4,7 +4,8 @@ export type SubscriptionTier = "free" | "pro" | "unlimited";
 export type SavedAddressSlot = "home" | "work" | "other";
 
 export interface SavedAddress {
-  slot: SavedAddressSlot;
+  slot: string;
+  label: string;
   address: string;
   addressDetails: string;
   location: { lat: number; lng: number };

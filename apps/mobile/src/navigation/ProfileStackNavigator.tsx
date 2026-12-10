@@ -4,7 +4,6 @@ import { ProfileCategoriesScreen } from "@/features/profile/screens/ProfileCateg
 import { ProfileNotificationPreferencesScreen } from "@/features/profile/screens/ProfileNotificationPreferencesScreen";
 import { ProfileScreen } from "@/features/profile/screens/ProfileScreen";
 import { ProfileSettingsScreen } from "@/features/profile/screens/ProfileSettingsScreen";
-import { SavedAddressesScreen } from "@/features/profile/screens/SavedAddressesScreen";
 import type { ProfileStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<ProfileStackParamList>();
@@ -17,7 +16,6 @@ export function ProfileStackNavigator() {
       <Stack.Screen name="ProfileCategories" component={ProfileCategoriesScreen} />
       <Stack.Screen name="ProfileEdit" component={EditProfileScreen} />
       <Stack.Screen name="ProfileNotifications" component={ProfileNotificationPreferencesScreen} />
-      <Stack.Screen name="SavedAddresses" component={SavedAddressesScreen} />
     </Stack.Navigator>
   );
 }

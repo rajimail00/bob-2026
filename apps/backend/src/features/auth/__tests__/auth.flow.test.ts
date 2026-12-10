@@ -124,11 +124,29 @@ describe("auth flow", () => {
       expect.objectContaining({ slot: "home", address: "42 Market Road, Thiruvananthapuram" }),
     ]);
 
+    const customSaved = await request(app)
+      .post("/api/v1/auth/saved-addresses")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        label: "Hostel",
+        address: "8 Campus Road, Thiruvananthapuram",
+        addressDetails: "Block C",
+        location: { lat: 8.525, lng: 76.937 },
+      });
+
+    expect(customSaved.status).toBe(201);
+    const customAddress = customSaved.body.user.savedAddresses.find((address: { slot: string }) =>
+      address.slot.startsWith("custom_")
+    );
+    expect(customAddress).toEqual(expect.objectContaining({ label: "Hostel" }));
+
     const removed = await request(app)
       .delete("/api/v1/auth/saved-addresses/home")
       .set("Authorization", `Bearer ${token}`);
     expect(removed.status).toBe(200);
-    expect(removed.body.user.savedAddresses).toEqual([]);
+    expect(removed.body.user.savedAddresses).toEqual([
+      expect.objectContaining({ slot: customAddress.slot, label: "Hostel" }),
+    ]);
   });
 
   it("allows a profile photo to be removed", async () => {

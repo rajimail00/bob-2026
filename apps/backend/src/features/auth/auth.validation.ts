@@ -72,6 +72,7 @@ export const localePreferenceSchema = z
 export type LocalePreferenceInput = z.infer<typeof localePreferenceSchema>;
 
 export const savedAddressSchema = z.object({
+  label: z.string().trim().min(1).max(60).optional(),
   address: z.string().trim().min(1, "Address is required").max(300),
   addressDetails: z.string().trim().max(200).optional().default(""),
   location: z.object({
@@ -81,8 +82,16 @@ export const savedAddressSchema = z.object({
 }).strict();
 export type SavedAddressInput = z.infer<typeof savedAddressSchema>;
 
-export const savedAddressSlotSchema = z.enum(SAVED_ADDRESS_SLOTS);
-export type SavedAddressSlotInput = z.infer<typeof savedAddressSlotSchema>;
+export const savedAddressKeySchema = z
+  .string()
+  .trim()
+  .regex(/^(home|work|other|custom_[0-9a-f-]{36})$/, "Invalid saved address.");
+export type SavedAddressKeyInput = z.infer<typeof savedAddressKeySchema>;
+
+export const createSavedAddressSchema = savedAddressSchema.extend({
+  label: z.string().trim().min(1, "Address name is required").max(60),
+});
+export type CreateSavedAddressInput = z.infer<typeof createSavedAddressSchema>;
 
 export const pushTokenSchema = z
   .object({
