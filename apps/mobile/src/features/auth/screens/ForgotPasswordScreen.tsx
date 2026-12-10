@@ -2,6 +2,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { useState } from "react";
+import { ToastAndroid } from "react-native";
 import { useTranslation } from "react-i18next";
 import { YStack } from "tamagui";
 import { Button } from "@/components/ui/Button";
@@ -26,7 +27,6 @@ export function ForgotPasswordScreen({ navigation }: Props) {
   const forgotPassword = useForgotPassword();
   const resetPassword = useResetPassword();
   const [email, setEmail] = useState<string | null>(null);
-  const [completed, setCompleted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const emailForm = useForm<ForgotPasswordFormValues>({
@@ -53,25 +53,12 @@ export function ForgotPasswordScreen({ navigation }: Props) {
     setSubmitError(null);
     try {
       await resetPassword.mutateAsync({ email, ...values });
-      setCompleted(true);
+      ToastAndroid.show(t("auth.resetSuccessBody"), ToastAndroid.SHORT);
+      navigation.reset({ index: 0, routes: [{ name: "Login" }] });
     } catch (error) {
       setSubmitError(getApiErrorMessage(error, t("auth.resetInvalid")));
     }
   });
-
-  if (completed) {
-    return (
-      <Screen scroll>
-        <YStack gap="$5" paddingTop="$6">
-          <Text variant="h2">{t("auth.resetSuccessTitle")}</Text>
-          <Text muted>{t("auth.resetSuccessBody")}</Text>
-          <Button fullWidth onPress={() => navigation.navigate("Login")}>
-            {t("auth.backToLogin")}
-          </Button>
-        </YStack>
-      </Screen>
-    );
-  }
 
   return (
     <Screen scroll>

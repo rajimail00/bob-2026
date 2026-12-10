@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { View } from "react-native";
 import MapView, { Circle, Marker, type Region } from "react-native-maps";
 import { XStack, YStack } from "tamagui";
 import { getCategoryMarkerImage } from "../constants/categoryMarkerImages";
@@ -31,11 +32,6 @@ function regionForLocation(coords: { lat: number; lng: number }): Region {
   };
 }
 
-/** Scales the thin emergency ring with map zoom so it stays tight around the pin. */
-export function getEmergencyRingRadiusMeters(latitudeDelta: number) {
-  return Math.min(Math.max(latitudeDelta * 4800, 25), 50000);
-}
-
 export function JobMapView({ jobs, userCoords, searchedCoords, radiusKm, onSelectJob }: JobMapViewProps) {
   const { t } = useTranslation();
   const mapRef = useRef<MapView>(null);
@@ -59,29 +55,23 @@ export function JobMapView({ jobs, userCoords, searchedCoords, radiusKm, onSelec
     return DEFAULT_MAP_REGION;
   }, [userCoords, jobs]);
 
-  const [visibleLatitudeDelta, setVisibleLatitudeDelta] = useState(initialRegion.latitudeDelta);
-
   useEffect(() => {
     if (!userCoords) return;
-    setVisibleLatitudeDelta(0.01);
     mapRef.current?.animateToRegion(regionForLocation(userCoords), 350);
   }, [userCoords]);
 
-  const emergencyRingRadiusMeters = getEmergencyRingRadiusMeters(visibleLatitudeDelta);
   const selectedJob = jobs.find((j) => j._id === selectedJobId) ?? null;
 
   return (
     <YStack flex={1} position="relative">
-      <MapView
-        ref={mapRef}
-        style={{ flex: 1 }}
-        initialRegion={initialRegion}
-        onRegionChangeComplete={(region) => {
-          if (region.latitudeDelta > 0) setVisibleLatitudeDelta(region.latitudeDelta);
-        }}
-        onPress={() => setSelectedJobId(null)}
-        toolbarEnabled={false}
-      >
+      <View style={{ flex: 1, marginHorizontal: 16, marginTop: 8, marginBottom: 12, borderRadius: 16, overflow: "hidden" }}>
+        <MapView
+          ref={mapRef}
+          style={{ flex: 1 }}
+          initialRegion={initialRegion}
+          onPress={() => setSelectedJobId(null)}
+          toolbarEnabled={false}
+        >
         {userCoords ? (
           <Circle
             center={{ latitude: userCoords.lat, longitude: userCoords.lng }}
@@ -106,29 +96,21 @@ export function JobMapView({ jobs, userCoords, searchedCoords, radiusKm, onSelec
             longitude: job.location.coordinates[0],
           };
 
+          const markerImage = getCategoryMarkerImage(job.categoryId.slug, isSelected);
+
           return (
-            <Fragment key={job._id}>
-              {job.isEmergency ? (
-                <Circle
-                  center={coordinate}
-                  radius={emergencyRingRadiusMeters}
-                  strokeColor="rgba(193, 85, 75, 0.9)"
-                  strokeWidth={1.5}
-                  fillColor="rgba(193, 85, 75, 0.05)"
-                  zIndex={3}
-                />
-              ) : null}
-              <Marker
-                coordinate={coordinate}
-                onPress={() => setSelectedJobId(job._id)}
-                image={getCategoryMarkerImage(job.categoryId.slug, isSelected)}
-                anchor={{ x: 0.5, y: 0.92 }}
-                zIndex={job.isEmergency ? 4 : 2}
-              />
-            </Fragment>
+            <Marker
+              key={job._id}
+              coordinate={coordinate}
+              onPress={() => setSelectedJobId(job._id)}
+              image={markerImage}
+              anchor={{ x: 0.5, y: 0.92 }}
+              zIndex={job.isEmergency ? 4 : 2}
+            />
           );
         })}
-      </MapView>
+        </MapView>
+      </View>
 
       {selectedJob ? (
         <YStack position="absolute" left="$3" right="$3" bottom="$3">

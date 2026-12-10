@@ -2,7 +2,7 @@ import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { JobCard } from "../components/JobCard";
 import { JobFilterModal } from "../components/JobFilterModal";
-import { getEmergencyRingRadiusMeters, JobMapView } from "../components/JobMapView";
+import { JobMapView } from "../components/JobMapView";
 
 const mockMapCircles = [];
 const mockMapMarkers = [];
@@ -156,7 +156,7 @@ test("JobFilterModal toggles emergencyOnly filter", () => {
   });
 });
 
-test("JobMapView draws a narrow red ring only around emergency pins", () => {
+test("JobMapView renders tight native job icons without an emergency ring", () => {
   mockMapCircles.length = 0;
   mockMapMarkers.length = 0;
 
@@ -173,14 +173,8 @@ test("JobMapView draws a narrow red ring only around emergency pins", () => {
     />
   );
 
-  expect(mockMapCircles).toHaveLength(1);
-  expect(mockMapCircles[0]).toMatchObject({
-    center: { latitude: 50.1, longitude: 10.1 },
-    strokeColor: "rgba(193, 85, 75, 0.9)",
-    strokeWidth: 1.5,
-    fillColor: "rgba(193, 85, 75, 0.05)",
-  });
+  expect(mockMapCircles).toHaveLength(0);
   expect(mockMapMarkers.map((marker) => marker.zIndex)).toEqual([4, 2]);
-  expect(getEmergencyRingRadiusMeters(0.01)).toBe(48);
-  expect(getEmergencyRingRadiusMeters(0.001)).toBe(25);
+  expect(mockMapMarkers.map((marker) => marker.image)).toEqual([1, 1]);
+  expect(mockMapMarkers.map((marker) => marker.children)).toEqual([undefined, undefined]);
 });
