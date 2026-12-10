@@ -74,8 +74,8 @@ test("Home resolves a place search at the Post Job zoom without coupling zoom to
   expect(home).toContain("radiusKm={radiusKm}");
   expect(home).toContain("searchedCoords={searchedLocation?.coords ?? null}");
   expect(map).toContain("mapRef.current?.animateToRegion(regionForLocation(userCoords), 350)");
-  expect(map).toContain("latitudeDelta: 0.01");
-  expect(map).toContain("longitudeDelta: 0.01");
+  expect(map).toContain("const NEIGHBOURHOOD_LATITUDE_DELTA = 0.045");
+  expect(map).toContain("const NEIGHBOURHOOD_LONGITUDE_DELTA = 0.045");
   expect(map).toContain("}, [userCoords]);");
   expect(map).not.toContain("regionForRadius");
   expect(map).toContain("ref={mapRef}");
@@ -102,6 +102,9 @@ test("Home map draws the live slider radius around current or searched coordinat
   expect(home).toContain("const MAX_RADIUS_KM = 50");
   expect(home).toContain("minimumValue={MIN_RADIUS_KM}");
   expect(home).toContain("maximumValue={MAX_RADIUS_KM}");
+  expect(home).toContain('t("home.searchWithin")');
+  expect(home).toContain('t("home.searchRangeHint", { distance: `${radiusKm} km` })');
+  expect(home).toContain("jobsQuery.isLoading && !hasLoadedJobs && viewMode !== \"map\"");
 });
 
 test("Home excludes the signed-in customer's own jobs from map and list", () => {
@@ -117,7 +120,8 @@ test("map jobs show full category information with compact uncropped marker artw
   const markerImages = read("features/home/constants/categoryMarkerImages.ts");
 
   expect(card).toContain("job.categoryId.name[locale] || job.categoryId.name.en");
-  expect(map).toContain("image={getCategoryMarkerImage(job.categoryId.slug, isSelected)}");
+  expect(map).toContain("const markerImage = getCategoryMarkerImage(job.categoryId.slug, isSelected)");
+  expect(map).toContain("image={markerImage}");
   expect(map).toContain('anchor={{ x: 0.5, y: 0.92 }}');
   expect(markerImages).toContain("assets/map-markers/repair-default.png");
   expect(markerImages).toContain("assets/map-markers/repair-selected.png");

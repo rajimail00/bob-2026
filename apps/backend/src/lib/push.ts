@@ -22,13 +22,28 @@ const INVALID_TOKEN_CODES = new Set([
 
 let cachedMessaging: Messaging | null | undefined;
 
-function getFirebaseMessaging(): Messaging | null {
-  if (cachedMessaging !== undefined) return cachedMessaging;
-
+function getFirebaseServiceAccountJson(): string {
   const rawJson = env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()
     || (env.FIREBASE_SERVICE_ACCOUNT_PATH?.trim()
       ? fs.readFileSync(env.FIREBASE_SERVICE_ACCOUNT_PATH.trim(), "utf8")
       : "");
+
+  if (rawJson) return rawJson;
+
+  const { FIREBASE_PROJECT_ID: projectId, FIREBASE_CLIENT_EMAIL: clientEmail, FIREBASE_PRIVATE_KEY: privateKey } = env;
+  if (!projectId || !clientEmail || !privateKey) return "";
+
+  return JSON.stringify({
+    project_id: projectId,
+    client_email: clientEmail,
+    private_key: privateKey.replace(/\\n/g, "\n"),
+  });
+}
+
+function getFirebaseMessaging(): Messaging | null {
+  if (cachedMessaging !== undefined) return cachedMessaging;
+
+  const rawJson = getFirebaseServiceAccountJson();
 
   if (!rawJson) {
     cachedMessaging = null;

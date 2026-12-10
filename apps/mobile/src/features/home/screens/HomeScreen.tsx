@@ -56,6 +56,7 @@ export function HomeScreen({ navigation }: Props) {
   const [viewMode, setViewMode] = useState<ViewMode>("map");
   const [radiusKm, setRadiusKm] = useState(18);
   const [queryRadiusKm, setQueryRadiusKm] = useState(18);
+  const [hasLoadedJobs, setHasLoadedJobs] = useState(false);
   const [filters, setFilters] = useState<JobFilters>(DEFAULT_FILTERS);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [playingAdvertisementId, setPlayingAdvertisementId] = useState<string>();
@@ -93,6 +94,11 @@ export function HomeScreen({ navigation }: Props) {
     lat: centerCoords?.lat,
     radiusKm: centerCoords ? queryRadiusKm : undefined,
   });
+
+  useEffect(() => {
+    if (jobsQuery.isSuccess) setHasLoadedJobs(true);
+  }, [jobsQuery.isSuccess]);
+
   const advertisementsQuery = useAdvertisements(viewMode === "list");
 
   useFocusEffect(
@@ -261,30 +267,36 @@ export function HomeScreen({ navigation }: Props) {
         />
 
         {centerCoords ? (
-          <XStack alignItems="center" gap="$2">
-            <Ionicons name="location-outline" size={16} color="#5B6358" />
-            <YStack flex={1}>
-              <Slider
-                minimumValue={MIN_RADIUS_KM}
-                maximumValue={MAX_RADIUS_KM}
-                step={1}
-                value={radiusKm}
-                onValueChange={setRadiusKm}
-                onSlidingComplete={(value) => {
-                  setRadiusKm(value);
-                  setQueryRadiusKm(value);
-                }}
-                minimumTrackTintColor="#4F8266"
-                maximumTrackTintColor="#DDE3DA"
-                thumbTintColor="#4F8266"
-              />
-            </YStack>
-            <Text variant="caption">{radiusKm} km</Text>
-          </XStack>
+          <YStack gap="$1">
+            <XStack alignItems="center" justifyContent="space-between">
+              <XStack alignItems="center" gap="$2">
+                <Ionicons name="location-outline" size={16} color="#4F8266" />
+                <Text variant="label">{t("home.searchWithin")}</Text>
+              </XStack>
+              <Text variant="label" color="$primary">{radiusKm} km</Text>
+            </XStack>
+            <Text variant="caption" muted>{t("home.searchRangeHint", { distance: `${radiusKm} km` })}</Text>
+            <Slider
+              minimumValue={MIN_RADIUS_KM}
+              maximumValue={MAX_RADIUS_KM}
+              step={1}
+              value={radiusKm}
+              onValueChange={setRadiusKm}
+              onSlidingComplete={(value) => {
+                setRadiusKm(value);
+                setQueryRadiusKm(value);
+              }}
+              minimumTrackTintColor="#4F8266"
+              maximumTrackTintColor="#DDE3DA"
+              thumbTintColor="#4F8266"
+              accessibilityLabel={t("home.searchWithin")}
+              accessibilityValue={{ min: MIN_RADIUS_KM, max: MAX_RADIUS_KM, now: radiusKm, text: `${radiusKm} km` }}
+            />
+          </YStack>
         ) : null}
       </YStack>
 
-      {jobsQuery.isLoading ? (
+      {jobsQuery.isLoading && !hasLoadedJobs && viewMode !== "map" ? (
         <LoadingState label={t("common.loading")} />
       ) : jobsQuery.isError ? (
         <ErrorState

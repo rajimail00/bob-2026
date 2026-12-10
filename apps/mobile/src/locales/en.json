@@ -56,6 +56,8 @@
     "list": "List",
     "searchPlaceholder": "Search location",
     "submitSearch": "Search location",
+    "searchWithin": "Search within",
+    "searchRangeHint": "Showing jobs within {{distance}} of your selected location.",
     "emptyTitle": "No jobs nearby yet",
     "emptyBody": "Try widening your search radius or clearing filters.",
     "errorTitle": "Couldn't load jobs",

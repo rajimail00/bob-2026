@@ -23,12 +23,15 @@ const DEFAULT_MAP_REGION: Region = {
   longitudeDelta: 10,
 };
 
+const NEIGHBOURHOOD_LATITUDE_DELTA = 0.045;
+const NEIGHBOURHOOD_LONGITUDE_DELTA = 0.045;
+
 function regionForLocation(coords: { lat: number; lng: number }): Region {
   return {
     latitude: coords.lat,
     longitude: coords.lng,
-    latitudeDelta: 0.01,
-    longitudeDelta: 0.01,
+    latitudeDelta: NEIGHBOURHOOD_LATITUDE_DELTA,
+    longitudeDelta: NEIGHBOURHOOD_LONGITUDE_DELTA,
   };
 }
 
