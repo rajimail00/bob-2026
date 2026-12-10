@@ -142,7 +142,7 @@ function formatSeconds(secondsValue: number) {
     setError(null);
     try {
       await apply.mutateAsync({
-        message,
+        message: message.trim(),
         ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
       });
       onApplied();
@@ -154,7 +154,7 @@ function formatSeconds(secondsValue: number) {
   const isRecording = recorderState.isRecording;
   const hasVoiceNote = Boolean(voiceNoteUri);
   const isVoicePending = hasVoiceNote && !voiceNoteUrl;
-  const canSubmit = message.trim().length > 0 && !isRecording && !isUploadingVoice && !isVoicePending;
+  const canSubmit = Boolean(message.trim() || voiceNoteUrl) && !isRecording && !isUploadingVoice && !isVoicePending;
   const voiceDurationLabel = isRecording
     ? formatDuration(recorderState.durationMillis)
     : hasVoiceNote

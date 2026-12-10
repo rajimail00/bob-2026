@@ -47,6 +47,8 @@ import { getApiErrorMessage } from "@/lib/apiClient";
 import type { SupportedLocale } from "@/lib/i18n";
 import { useCurrentLocation } from "@/lib/useCurrentLocation";
 import type { OrdersStackParamList } from "@/navigation/types";
+import { useAuthStore } from "@/features/auth/store/authStore";
+import type { SavedAddressSlot } from "@/features/auth/types/auth.types";
 import { LocationPickerMap } from "../components/LocationPickerMap";
 import { searchPrecisePlace } from "../api/location.api";
 import { MediaPicker } from "../components/MediaPicker";
@@ -101,6 +103,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
   // Edit/repost modes start from persisted coordinates and never substitute the phone's
   // current location. The Provider can still move the map intentionally.
   const currentLocation = useCurrentLocation(!isExistingJobMode);
+  const savedAddresses = useAuthStore((state) => state.user?.savedAddresses ?? []);
   const [editLocation, setEditLocation] = useState<
     | { status: "loading" }
     | { status: "granted"; coords: { lng: number; lat: number } }
@@ -160,6 +163,16 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
 
   const values = watch();
   const selectedCategory = categoriesQuery.data?.find((category) => category._id === values.categoryId);
+
+  const useSavedAddress = (slot: SavedAddressSlot) => {
+    const saved = savedAddresses.find((item) => item.slot === slot);
+    if (!saved) return;
+    setLocation({ status: "granted", coords: saved.location });
+    setValue("address", saved.address, { shouldDirty: true, shouldValidate: true });
+    setValue("addressDetails", saved.addressDetails ?? "", { shouldDirty: true, shouldValidate: true });
+    setLocationValidationError(false);
+    clearErrors(["address", "addressDetails"]);
+  };
 
   const scrollFocusedInput = useCallback((input: TextInput | null) => {
     if (!input) return;
@@ -631,6 +644,24 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                 >
                   <YStack gap="$2">
                     <Text variant="label">{t("postJob.addressLabel")}</Text>
+                    {savedAddresses.length ? (
+                      <YStack gap="$2">
+                        <Text variant="caption" muted>{t("savedAddresses.use")}</Text>
+                        <XStack gap="$2" flexWrap="wrap">
+                          {savedAddresses.map((saved) => (
+                            <Pressable
+                              key={saved.slot}
+                              onPress={() => useSavedAddress(saved.slot)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`${t(`savedAddresses.${saved.slot}`)}: ${saved.address}`}
+                              style={{ borderWidth: 1, borderColor: "#4F8266", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8 }}
+                            >
+                              <Text variant="small" color="$primary">{t(`savedAddresses.${saved.slot}`)}</Text>
+                            </Pressable>
+                          ))}
+                        </XStack>
+                      </YStack>
+                    ) : null}
                     {location.status === "granted" ? (
                       <Controller
                         control={control}

@@ -104,6 +104,54 @@ describe("auth flow", () => {
     expect(staleRefresh.status).toBe(401);
   });
 
+  it("saves, returns, and removes a user's saved address", async () => {
+    const email = "saved-address@example.com";
+    const code = await registerAndGetCode(email);
+    const verified = await request(app).post("/api/v1/auth/verify-email").send({ email, code });
+    const token = verified.body.accessToken;
+
+    const saved = await request(app)
+      .put("/api/v1/auth/saved-addresses/home")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        address: "42 Market Road, Thiruvananthapuram",
+        addressDetails: "Near the library",
+        location: { lat: 8.5241, lng: 76.9366 },
+      });
+
+    expect(saved.status).toBe(200);
+    expect(saved.body.user.savedAddresses).toEqual([
+      expect.objectContaining({ slot: "home", address: "42 Market Road, Thiruvananthapuram" }),
+    ]);
+
+    const removed = await request(app)
+      .delete("/api/v1/auth/saved-addresses/home")
+      .set("Authorization", `Bearer ${token}`);
+    expect(removed.status).toBe(200);
+    expect(removed.body.user.savedAddresses).toEqual([]);
+  });
+
+  it("allows a profile photo to be removed", async () => {
+    const email = "remove-photo@example.com";
+    const code = await registerAndGetCode(email);
+    const verified = await request(app).post("/api/v1/auth/verify-email").send({ email, code });
+    const token = verified.body.accessToken;
+
+    const withPhoto = await request(app)
+      .post("/api/v1/auth/profile")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ firstName: "Photo", lastName: "Owner", photoUrl: "https://example.com/profile.jpg" });
+    expect(withPhoto.status).toBe(200);
+    expect(withPhoto.body.user.photoUrl).toBe("https://example.com/profile.jpg");
+
+    const withoutPhoto = await request(app)
+      .post("/api/v1/auth/profile")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ firstName: "Photo", lastName: "Owner", photoUrl: null });
+    expect(withoutPhoto.status).toBe(200);
+    expect(withoutPhoto.body.user.photoUrl).toBeUndefined();
+  });
+
   it("rejects an incorrect verification code", async () => {
     const email = "bad-code@example.com";
     await registerAndGetCode(email);

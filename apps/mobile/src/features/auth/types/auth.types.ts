@@ -1,6 +1,14 @@
 export type UserRole = "client" | "worker" | "admin";
 export type Locale = "en" | "de" | "es" | "fr";
 export type SubscriptionTier = "free" | "pro" | "unlimited";
+export type SavedAddressSlot = "home" | "work" | "other";
+
+export interface SavedAddress {
+  slot: SavedAddressSlot;
+  address: string;
+  addressDetails: string;
+  location: { lat: number; lng: number };
+}
 
 export interface NotificationPreferences {
   newApplicant: boolean;
@@ -34,6 +42,7 @@ export interface AuthUser {
     completedJobsCount: number;
   };
   notificationPrefs: NotificationPreferences;
+  savedAddresses: SavedAddress[];
   subscriptionTier: SubscriptionTier;
   isEmailVerified: boolean;
   createdAt: string;

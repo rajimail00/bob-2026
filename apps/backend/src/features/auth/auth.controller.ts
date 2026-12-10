@@ -11,6 +11,8 @@ import {
   refreshSchema,
   registerSchema,
   resetPasswordSchema,
+  savedAddressSchema,
+  savedAddressSlotSchema,
   verifyEmailSchema,
   workerProfileSchema,
 } from "./auth.validation.js";
@@ -97,6 +99,21 @@ export const authController = {
     if (!req.auth) throw AppError.unauthorized();
     const input = localePreferenceSchema.parse(req.body);
     const user = await authService.updateLocale(req.auth.userId, input);
+    res.status(200).json({ user });
+  },
+
+  async saveAddress(req: Request, res: Response) {
+    if (!req.auth) throw AppError.unauthorized();
+    const slot = savedAddressSlotSchema.parse(req.params.slot);
+    const input = savedAddressSchema.parse(req.body);
+    const user = await authService.saveAddress(req.auth.userId, slot, input);
+    res.status(200).json({ user });
+  },
+
+  async deleteSavedAddress(req: Request, res: Response) {
+    if (!req.auth) throw AppError.unauthorized();
+    const slot = savedAddressSlotSchema.parse(req.params.slot);
+    const user = await authService.deleteSavedAddress(req.auth.userId, slot);
     res.status(200).json({ user });
   },
 

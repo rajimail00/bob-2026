@@ -17,6 +17,8 @@ import type {
   ResetPasswordInput,
   VerifyEmailInput,
   WorkerProfileInput,
+  SavedAddressInput,
+  SavedAddressSlotInput,
 } from "./auth.validation.js";
 import {
   normalizeNotificationPreferences,
@@ -266,6 +268,7 @@ export const authService = {
     user.phone = undefined;
     user.bio = undefined;
     user.workerProfile = undefined;
+    user.set("savedAddresses", []);
 
     user.rating = {
       average: 0,
@@ -308,7 +311,7 @@ export const authService = {
 
     user.firstName = input.firstName;
     user.lastName = input.lastName;
-    if (input.photoUrl) user.photoUrl = input.photoUrl;
+    if (input.photoUrl !== undefined) user.photoUrl = input.photoUrl ?? undefined;
     if (input.phone) user.phone = input.phone;
 
     await authRepository.save(user);
@@ -350,6 +353,28 @@ export const authService = {
     return toPublicUser(user);
   },
 
+  async saveAddress(userId: string, slot: SavedAddressSlotInput, input: SavedAddressInput) {
+    const user = await authRepository.findById(userId);
+    if (!user) throw AppError.notFound("Account not found.");
+
+    const nextAddress = { slot, ...input };
+    user.set("savedAddresses", [
+      ...(user.savedAddresses ?? []).filter((address) => address.slot !== slot),
+      nextAddress,
+    ]);
+    await authRepository.save(user);
+    return toPublicUser(user);
+  },
+
+  async deleteSavedAddress(userId: string, slot: SavedAddressSlotInput) {
+    const user = await authRepository.findById(userId);
+    if (!user) throw AppError.notFound("Account not found.");
+
+    user.set("savedAddresses", (user.savedAddresses ?? []).filter((address) => address.slot !== slot));
+    await authRepository.save(user);
+    return toPublicUser(user);
+  },
+
   async registerPushToken(userId: string, token: string) {
     await authRepository.registerPushToken(userId, token);
   },
@@ -380,6 +405,12 @@ export function toPublicUser(user: UserDocument) {
     rating: user.rating,
     workerProfile: user.workerProfile,
     notificationPrefs: normalizeNotificationPreferences(user.notificationPrefs),
+    savedAddresses: (user.savedAddresses ?? []).filter((address) => address.location).map((address) => ({
+      slot: address.slot,
+      address: address.address,
+      addressDetails: address.addressDetails ?? "",
+      location: { lat: address.location!.lat, lng: address.location!.lng },
+    })),
     subscriptionTier: user.subscriptionTier,
     isEmailVerified: user.isEmailVerified,
     createdAt: user.createdAt,

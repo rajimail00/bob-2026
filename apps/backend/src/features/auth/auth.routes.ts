@@ -33,6 +33,8 @@ authRouter.patch(
   asyncHandler(authController.updateNotificationPreferences)
 );
 authRouter.patch("/locale", requireAuth, asyncHandler(authController.updateLocale));
+authRouter.put("/saved-addresses/:slot", requireAuth, asyncHandler(authController.saveAddress));
+authRouter.delete("/saved-addresses/:slot", requireAuth, asyncHandler(authController.deleteSavedAddress));
 authRouter.post("/push-token", requireAuth, asyncHandler(authController.registerPushToken));
 authRouter.delete("/push-token", requireAuth, asyncHandler(authController.unregisterPushToken));
 authRouter.get("/me", requireAuth, asyncHandler(authController.me));

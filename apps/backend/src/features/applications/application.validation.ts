@@ -1,8 +1,10 @@
 import { z } from "zod";
 
 export const createApplicationSchema = z.object({
-  message: z.string().trim().min(1, "Add a short message").max(1000),
+  message: z.string().trim().max(1000).default(""),
   voiceNoteUrl: z.string().url().optional(),
+}).refine((input) => Boolean(input.message.trim() || input.voiceNoteUrl), {
+  message: "Add a short message or voice note",
 });
 export type CreateApplicationInput = z.infer<typeof createApplicationSchema>;
 

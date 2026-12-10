@@ -9,6 +9,9 @@ export type Locale = (typeof SUPPORTED_LOCALES)[number];
 export const SUBSCRIPTION_TIERS = ["free", "pro", "unlimited"] as const;
 export type SubscriptionTier = (typeof SUBSCRIPTION_TIERS)[number];
 
+export const SAVED_ADDRESS_SLOTS = ["home", "work", "other"] as const;
+export type SavedAddressSlot = (typeof SAVED_ADDRESS_SLOTS)[number];
+
 export const NOTIFICATION_PREFERENCE_DEFAULTS = {
   newApplicant: true,
   newMessage: true,
@@ -71,6 +74,19 @@ const notificationPrefsSchema = new Schema(
   { _id: false }
 );
 
+const savedAddressSchema = new Schema(
+  {
+    slot: { type: String, enum: SAVED_ADDRESS_SLOTS, required: true },
+    address: { type: String, required: true, trim: true, maxlength: 300 },
+    addressDetails: { type: String, trim: true, maxlength: 200, default: "" },
+    location: {
+      lat: { type: Number, required: true, min: -90, max: 90 },
+      lng: { type: Number, required: true, min: -180, max: 180 },
+    },
+  },
+  { _id: false }
+);
+
 const userSchema = new Schema(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -91,6 +107,7 @@ const userSchema = new Schema(
 
     workerProfile: { type: workerProfileSchema, default: undefined },
     notificationPrefs: { type: notificationPrefsSchema, default: () => ({}) },
+    savedAddresses: { type: [savedAddressSchema], default: [] },
     subscriptionTier: { type: String, enum: SUBSCRIPTION_TIERS, default: "free" },
 
     status: { type: String, enum: ["active", "banned", "deleted"], default: "active" },

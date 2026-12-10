@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, FlatList, Keyboard, type ViewToken } from "react-native";
 import { XStack, YStack } from "tamagui";
 import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { CustomerHeader } from "@/components/layout/CustomerHeader";
 import { PillTabs } from "@/components/ui/PillTabs";
 import { Screen } from "@/components/ui/Screen";
@@ -64,7 +66,8 @@ export function HomeScreen({ navigation }: Props) {
   const isFocused = useIsFocused();
   const currentUserId = useAuthStore((state) => state.user?.id);
   const workerCategories = useAuthStore((state) => state.user?.workerProfile?.categories);
-  const { location } = useCurrentLocation();
+  const { location, requestLocation } = useCurrentLocation();
+  const [showLocationCard, setShowLocationCard] = useState(true);
   const centerCoords = searchedLocation?.coords ?? (location.status === "granted" ? location.coords : null);
 
   const categoriesQuery = useCategories();
@@ -203,6 +206,21 @@ export function HomeScreen({ navigation }: Props) {
     <Screen padded={false} contentGap="$0" safeAreaEdges={["top", "left", "right"]}>
       <CustomerHeader title={t("navigation.home")} />
       <YStack padding="$4" gap="$3">
+        {showLocationCard && location.status !== "granted" ? (
+          <Card padding="$4">
+            <YStack gap="$3">
+              <XStack alignItems="center" gap="$2">
+                <Ionicons name="location-outline" size={22} color="#4F8266" />
+                <Text variant="h4">{t("home.locationCardTitle")}</Text>
+              </XStack>
+              <Text muted>{t("home.locationCardBody")}</Text>
+              <XStack gap="$2">
+                <Button flex={1} variant="outline" onPress={() => setShowLocationCard(false)}>{t("home.locationNotNow")}</Button>
+                <Button flex={1} onPress={() => void requestLocation()}>{t("home.locationEnable")}</Button>
+              </XStack>
+            </YStack>
+          </Card>
+        ) : null}
         <XStack gap="$2" alignItems="center">
           <YStack flex={1}>
             <Input

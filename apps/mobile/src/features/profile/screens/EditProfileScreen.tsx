@@ -57,6 +57,12 @@ export function EditProfileScreen({ navigation }: Props) {
     }
   };
 
+  const removePhoto = () => {
+    setPhotoUrl(undefined);
+    setPhotoPreviewUri(undefined);
+    setError(undefined);
+  };
+
   const save = async () => {
     if (!firstName.trim() || !lastName.trim()) {
       setError(t("profile.missingName"));
@@ -67,7 +73,7 @@ export function EditProfileScreen({ navigation }: Props) {
       await completeProfile.mutateAsync({
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        ...(photoUrl ? { photoUrl } : {}),
+        photoUrl: photoUrl ?? null,
         ...(phone.trim() ? { phone: phone.trim() } : {}),
       });
       navigation.goBack();
@@ -118,6 +124,9 @@ export function EditProfileScreen({ navigation }: Props) {
             </YStack>
           </Pressable>
           <Text color="$primary" onPress={() => void pickPhoto()}>{t("profile.changePhoto")}</Text>
+          {displayedPhoto ? (
+            <Text color="$danger" onPress={removePhoto}>{t("profile.removePhoto")}</Text>
+          ) : null}
         </YStack>
 
         <XStack gap="$3">
