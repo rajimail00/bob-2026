@@ -56,6 +56,9 @@ export function JobDetailsPage({ id, userId, canApply }: { id: string; userId: s
   const isOwner = clientId === userId;
   const isAssignedWorker = job.assignedWorkerId === userId;
   const owner = typeof job.clientId === "object" ? [job.clientId.firstName, job.clientId.lastName].filter(Boolean).join(" ") : "BOB customer";
+  const ownerPhoto = typeof job.clientId === "object" ? job.clientId.photoUrl : undefined;
+  const ownerRating = typeof job.clientId === "object" ? job.clientId.rating : undefined;
+  const ownerInitials = (owner || "B").split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase();
 
   return <div className="portal-detail-page">
     <Link className="back-link" href="/portal/home">← {t("common.back")}</Link>
@@ -71,6 +74,18 @@ export function JobDetailsPage({ id, userId, canApply }: { id: string; userId: s
           <p><i>⌖</i><span>{job.address}</span></p>
           <p className="mobile-detail-posted"><i>◷</i><span>{t("jobDetail.posted", { date: date(job.createdAt) })}</span></p>
         </section>
+        {!isOwner ? (
+          <section className="posted-by-card" aria-label="Posted by">
+            <span className="posted-by-label">{t("jobDetail.postedBy") === "jobDetail.postedBy" ? "Posted by" : t("jobDetail.postedBy")}</span>
+            <div className="posted-by-row">
+              <span className="avatar">{ownerPhoto ? <img src={ownerPhoto} alt=""/> : ownerInitials}</span>
+              <div>
+                <strong>{owner || "BOB"}</strong>
+                <small>★ {(ownerRating?.average ?? 0).toFixed(1)} ({ownerRating?.count ?? 0})</small>
+              </div>
+            </div>
+          </section>
+        ) : null}
         {isOwner && applications.length ? <section className="applicant-section"><h2>{t("applications.title")}</h2>{applications.map((application) => <div className="applicant-row" key={application._id}><div className="applicant-identity"><span className="avatar">{application.workerId.photoUrl ? <img src={application.workerId.photoUrl} alt=""/> : (application.workerId.firstName?.[0] ?? "W")}</span><div><strong>{[application.workerId.firstName, application.workerId.lastName].filter(Boolean).join(" ") || "BOB"}</strong><p>{application.message || t("applications.noMessage")}</p><small>{t(`applications.status.${application.status}`)}</small></div></div><div><Link className="button button-secondary button-small" href={`/portal/messages/${job._id}/${application.workerId._id}`}>{t("jobDetail.messages")}</Link>{application.status === "pending" ? <button className="button button-primary button-small" disabled={busy} onClick={() => void offer(application._id)}>{t("applications.offerJob")}</button> : null}</div></div>)}</section> : null}
         {job.status === "completed" ? <form className="review-form" onSubmit={submitReview}><h2>{t("reviews.title")}</h2><label><span>{t("profile.rating")}</span><select value={stars} onChange={(event) => setStars(Number(event.target.value))}>{[5,4,3,2,1].map((value) => <option key={value} value={value}>{t("reviews.starLabel", { count: value })}</option>)}</select></label><label><span>{t("reviews.placeholder")}</span><textarea value={review} onChange={(event) => setReview(event.target.value)} maxLength={1000}/></label><button className="button button-primary" disabled={busy}>{t("reviews.submit")}</button></form> : null}
       </article>

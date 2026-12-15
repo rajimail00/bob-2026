@@ -7,21 +7,26 @@ import type { Category, Job } from "@/lib/portal-types";
 import { localizedName } from "@/lib/portal-types";
 import { usePortalI18n } from "@/lib/portal-i18n";
 import { PostLocationPickerMap } from "@/components/portal/PostLocationPickerMap";
+import { CategoryIcon } from "@/components/portal/CategoryIcon";
 
 const STEP_COUNT = 5;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const recurrenceOptions: JobDraft["recurrence"][] = ["none", "daily", "weekly", "monthly"];
 const paymentOptions: JobDraft["paymentPreference"][] = ["cash", "paypal", "both"];
-const categoryGlyphs: Record<string, string> = { "elderly-care": "♥", gastronomy: "♨", pets: "♞", beauty: "✦", assistance: "▣", education: "▤", transport: "➜", entertainment: "♫", cleaning: "✧", security: "◆", repair: "⚒", it: "⌘", gardening: "❧", childcare: "☺", handyman: "⌂" };
 
 interface UploadedMedia { url: string; type: "photo" | "video" }
 interface JobDraft {
-  title: string; description: string; address: string; date: string; budget: string; peopleNeeded: string;
+  title: string; description: string; address: string; addressDetails: string; date: string; budget: string; peopleNeeded: string;
   recurrence: "none" | "daily" | "weekly" | "monthly";
   paymentPreference: "cash" | "paypal" | "both";
   isEmergency: boolean;
 }
-const initialDraft: JobDraft = { title: "", description: "", address: "", date: "", budget: "", peopleNeeded: "1", recurrence: "none", paymentPreference: "cash", isEmergency: false };
+const initialDraft: JobDraft = { title: "", description: "", address: "", addressDetails: "", date: "", budget: "", peopleNeeded: "1", recurrence: "none", paymentPreference: "cash", isEmergency: false };
+function combineAddress(address: string, details: string) {
+  const base = address.trim();
+  const extra = details.trim();
+  return extra ? `${base}, ${extra}` : base;
+}
 function localDateTime(value: string | Date) { const date = new Date(value); const offset = date.getTimezoneOffset() * 60000; return new Date(date.getTime() - offset).toISOString().slice(0, 16); }
 
 export function PostJobPage({ jobId, mode = "create" }: { jobId?: string; mode?: "create" | "edit" | "repost" } = {}) {
@@ -45,7 +50,7 @@ export function PostJobPage({ jobId, mode = "create" }: { jobId?: string; mode?:
     apiFetch<{ categories: Category[] }>("categories").then((data) => setCategories(data.categories)).catch(() => setError("Categories could not be loaded. Please refresh and try again."));
     if (jobId) apiFetch<{ job: Job }>(`jobs/${jobId}`).then(({ job }) => {
       setCategoryId(job.categoryId._id); setMedia(job.media); setCoordinates({ lng: job.location.coordinates[0], lat: job.location.coordinates[1] });
-      setDraft({ title: job.title, description: job.description, address: job.address, date: mode === "repost" ? "" : localDateTime(job.date), budget: String(job.budget), peopleNeeded: String(job.peopleNeeded), recurrence: job.recurrence, paymentPreference: job.paymentPreference, isEmergency: job.isEmergency });
+      setDraft({ title: job.title, description: job.description, address: job.address, addressDetails: "", date: mode === "repost" ? "" : localDateTime(job.date), budget: String(job.budget), peopleNeeded: String(job.peopleNeeded), recurrence: job.recurrence, paymentPreference: job.paymentPreference, isEmergency: job.isEmergency });
     }).catch(() => setError("This job could not be loaded."));
   }, [jobId, mode]);
 
@@ -138,7 +143,7 @@ export function PostJobPage({ jobId, mode = "create" }: { jobId?: string; mode?:
       const method = mode === "edit" ? "PATCH" : "POST";
       const data = await apiFetch<{ job: Job }>(endpoint, { method, body: JSON.stringify({
           categoryId, title: draft.title.trim(), description: draft.description.trim(), media, location: coordinates,
-        address: draft.address.trim(), date: new Date(draft.date).toISOString(), peopleNeeded: Number(draft.peopleNeeded),
+        address: combineAddress(draft.address, draft.addressDetails), date: new Date(draft.date).toISOString(), peopleNeeded: Number(draft.peopleNeeded),
         budget: Number(draft.budget), recurrence: draft.recurrence, isEmergency: draft.isEmergency, paymentPreference: draft.paymentPreference,
       }) });
       router.push(`/portal/jobs/${data.job._id}`);
@@ -154,7 +159,7 @@ export function PostJobPage({ jobId, mode = "create" }: { jobId?: string; mode?:
     <form ref={formRef} className="post-job-layout" onSubmit={submit}>
       <section className={`post-category-panel post-step ${step === 0 ? "post-step-active" : ""}`} data-post-step="0">
         <StepHeading number={1} title={t("postJob.helpHeading")} description={t("workerProfile.chooseCategories", { count: 1 })} />
-        <div className="post-category-grid">{categories.map((category) => <button type="button" key={category._id} className={categoryId === category._id ? "selected" : ""} aria-pressed={categoryId === category._id} onClick={() => { setCategoryId(category._id); setError(""); }}>{category.imageUrl ? <img src={category.imageUrl} alt="" /> : <span>{categoryGlyphs[category.slug] ?? "•"}</span>}<strong>{localizedName(category, locale)}</strong></button>)}</div>
+        <div className="post-category-grid">{categories.map((category) => <button type="button" key={category._id} className={categoryId === category._id ? "selected" : ""} aria-pressed={categoryId === category._id} onClick={() => { setCategoryId(category._id); setError(""); }}>{category.imageUrl ? <img src={category.imageUrl} alt="" /> : <CategoryIcon slug={category.slug} size={24} />}<strong>{localizedName(category, locale)}</strong></button>)}</div>
       </section>
 
       <section className={`portal-form-card post-details-panel ${step === 0 ? "mobile-step-hidden" : ""}`}>
@@ -173,6 +178,7 @@ export function PostJobPage({ jobId, mode = "create" }: { jobId?: string; mode?:
             <label className="post-time-field"><span>{t("postJob.timeLabel")}</span><input type="time" value={draft.date.slice(11, 16)} onChange={(event) => chooseTime(event.target.value)} required /></label>
             <input className="post-datetime-value" name="date" type="datetime-local" value={draft.date} readOnly required tabIndex={-1}/>
             <div className="post-address-field"><span className="form-label">{t("postJob.addressLabel")}</span><PostLocationPickerMap coordinates={coordinates} address={draft.address} onChange={(next) => { setCoordinates(next.coords); updateDraft("address", next.address); }}/></div>
+            <label className="post-address-details-field"><span>{t("postJob.addressDetailsOptional") === "postJob.addressDetailsOptional" ? "Address details (optional)" : t("postJob.addressDetailsOptional")}</span><input name="addressDetails" value={draft.addressDetails} onChange={(event) => updateDraft("addressDetails", event.target.value)} placeholder="Apt, floor, entrance, buzzer..." maxLength={120}/></label>
             <div className="post-people-field"><span className="form-label">{t("postJob.peopleNeeded")}</span><div className="post-number-stepper"><button type="button" aria-label={t("accessibility.decrease")} disabled={Number(draft.peopleNeeded) <= 1} onClick={() => updateDraft("peopleNeeded", String(Math.max(1, Number(draft.peopleNeeded) - 1)))}>−</button><strong>{draft.peopleNeeded}</strong><button type="button" aria-label={t("accessibility.increase")} disabled={Number(draft.peopleNeeded) >= 15} onClick={() => updateDraft("peopleNeeded", String(Math.min(15, Number(draft.peopleNeeded) + 1)))}>＋</button><input name="peopleNeeded" type="number" min="1" max="15" value={draft.peopleNeeded} readOnly required tabIndex={-1}/></div></div>
             <label className="post-budget-field"><span>{t("postJob.budgetLabel")}</span><input name="budget" type="number" min="1" step="1" value={draft.budget} onChange={(event) => updateDraft("budget", event.target.value)} required /></label>
           </div>
@@ -192,7 +198,7 @@ export function PostJobPage({ jobId, mode = "create" }: { jobId?: string; mode?:
           {media.length ? <div className="post-review-media">{media[0].type === "photo" ? <img src={media[0].url} alt="Job preview" /> : <video src={media[0].url} controls />}</div> : null}
           <span className="job-category">{selected ? localizedName(selected) : "No category selected"}</span><h2 className="post-review-title">{draft.title || "Untitled job"}</h2><p className="post-review-description">{draft.description || "No description added."}</p>
           <dl className="post-review-facts"><div><dt>{t("home.budget")}</dt><dd>{money(Number(draft.budget || 0))}</dd></div><div><dt>{t("postJob.dateLabel")}</dt><dd>{draft.date ? date(draft.date, { dateStyle: "medium", timeStyle: "short" }) : t("profileFlow.notAvailable")}</dd></div><div><dt>{t("home.people")}</dt><dd>{draft.peopleNeeded}</dd></div><div><dt>{t("postJob.paymentHeading")}</dt><dd>{t(`postJob.payment.${draft.paymentPreference}`)}</dd></div></dl>
-          <p className="post-review-address">⌖ {draft.address || t("profileFlow.notAvailable")}</p>{draft.isEmergency ? <span className="urgent-badge">{t("postJob.emergency")}</span> : null}
+          <p className="post-review-address">⌖ {combineAddress(draft.address, draft.addressDetails) || t("profileFlow.notAvailable")}</p>{draft.isEmergency ? <span className="urgent-badge">{t("postJob.emergency")}</span> : null}
         </div>
 
         {error ? <div className="form-error" role="alert">{error}</div> : null}

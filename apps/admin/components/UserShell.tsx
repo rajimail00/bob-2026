@@ -62,7 +62,9 @@ export function UserShell({ user, children }: { user: PortalUser; children: Reac
   }
 
   return (
-    <div className="user-shell">
+    <>
+      <div className="user-mobile-backdrop" aria-hidden="true" />
+      <div className="user-shell">
       <header className="user-header">
         <Link className="user-brand" href="/portal/home" aria-label="BOB home"><BrandLogo /></Link>
         <strong className="mobile-page-title">{mobileTitle(pathname, t)}</strong>
@@ -82,5 +84,6 @@ export function UserShell({ user, children }: { user: PortalUser; children: Reac
         {mobileItems.map((item) => <Link key={item.href} className={pathname.startsWith(item.href) ? "active" : ""} href={item.href}><Icon name={item.icon} size={item.href === "/portal/post-job" ? 25 : 21}/><span>{t(item.key)}</span></Link>)}
       </nav>
     </div>
+    </>
   );
 }
