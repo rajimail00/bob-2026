@@ -9,6 +9,19 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 
+// Google Maps on Android does not support userInterfaceStyle, so use a light palette.
+const LIGHT_MAP_STYLE = [
+  { elementType: "geometry", stylers: [{ color: "#f4f5f6" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#5f6368" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#ffffff" }] },
+  { featureType: "landscape.natural", elementType: "geometry.fill", stylers: [{ color: "#eef2ee" }] },
+  { featureType: "poi.park", elementType: "geometry.fill", stylers: [{ color: "#cdebd3" }] },
+  { featureType: "road", elementType: "geometry.fill", stylers: [{ color: "#ffffff" }] },
+  { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#dfe3e8" }] },
+  { featureType: "road.highway", elementType: "geometry.fill", stylers: [{ color: "#a8c7fa" }] },
+  { featureType: "water", elementType: "geometry.fill", stylers: [{ color: "#b3d8fd" }] },
+];
+
 export interface Coords {
   lat: number;
   lng: number;
@@ -333,7 +346,7 @@ export function LocationPickerMap({
       </XStack>
 
       <YStack height={200} borderRadius="$md" overflow="hidden" borderWidth={1.5} borderColor="$borderColor">
-        <MapView ref={mapRef} style={{ flex: 1 }} region={region} onPress={onMapPress}>
+        <MapView ref={mapRef} style={{ flex: 1 }} region={region} onPress={onMapPress} userInterfaceStyle="light" customMapStyle={LIGHT_MAP_STYLE}>
           <Marker
             coordinate={{ latitude: coords.lat, longitude: coords.lng }}
             draggable

@@ -112,8 +112,8 @@ android {
         applicationId 'com.bobapp.mobile'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "0.1.0"
+        versionCode 3
+        versionName "0.1.2"
         manifestPlaceholders = [
             GOOGLE_MAPS_API_KEY: googleMapsApiKey
         ]

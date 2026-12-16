@@ -5,7 +5,7 @@ import { useFocusEffect, useIsFocused } from "@react-navigation/native";
 import Slider from "@react-native-community/slider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, FlatList, Keyboard, type ViewToken } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Keyboard, Linking, Modal, Pressable, ScrollView, View, type ViewToken } from "react-native";
 import { XStack, YStack } from "tamagui";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -56,7 +56,9 @@ export function HomeScreen({ navigation }: Props) {
   const [isSearching, setIsSearching] = useState(false);
   const searchRevision = useRef(0);
   const [viewMode, setViewMode] = useState<ViewMode>("map");
+  const [chipCategory, setChipCategory] = useState<string | null>(null);
   const [radiusKm, setRadiusKm] = useState(18);
+  const [radiusFitRevision, setRadiusFitRevision] = useState(0);
   const [queryRadiusKm, setQueryRadiusKm] = useState(18);
   const [hasLoadedJobs, setHasLoadedJobs] = useState(false);
   const [filters, setFilters] = useState<JobFilters>(DEFAULT_FILTERS);
@@ -66,9 +68,58 @@ export function HomeScreen({ navigation }: Props) {
   const isFocused = useIsFocused();
   const currentUserId = useAuthStore((state) => state.user?.id);
   const workerCategories = useAuthStore((state) => state.user?.workerProfile?.categories);
-  const { location, requestLocation } = useCurrentLocation();
+  const { location, setLocation } = useCurrentLocation(false);
   const [showLocationCard, setShowLocationCard] = useState(true);
+  const [findingLocation, setFindingLocation] = useState(false);
+  const [cameraTarget, setCameraTarget] = useState<{ coords: Coords; revision: number } | null>(null);
+  const locationInFlight = useRef(false);
   const centerCoords = searchedLocation?.coords ?? (location.status === "granted" ? location.coords : null);
+
+  const findLocation = useCallback(async (requestPermission: boolean) => {
+    if (locationInFlight.current) return;
+    locationInFlight.current = true;
+    setFindingLocation(true);
+    try {
+      let permission = await ExpoLocation.getForegroundPermissionsAsync();
+      if (permission.status !== "granted" && requestPermission) {
+        if (!permission.canAskAgain) {
+          await Linking.openSettings();
+          return;
+        }
+        permission = await ExpoLocation.requestForegroundPermissionsAsync();
+      }
+      if (permission.status !== "granted") {
+        setLocation({ status: "denied" });
+        return;
+      }
+      const last = await ExpoLocation.getLastKnownPositionAsync().catch(() => null);
+      if (last) {
+        const coords = { lat: last.coords.latitude, lng: last.coords.longitude };
+        setLocation({ status: "granted", coords });
+        setCameraTarget((previous) => ({ coords, revision: (previous?.revision ?? 0) + 1 }));
+      }
+      const current = await ExpoLocation.getCurrentPositionAsync({});
+      const coords = { lat: current.coords.latitude, lng: current.coords.longitude };
+      setLocation({ status: "granted", coords });
+      setCameraTarget((previous) => ({ coords, revision: (previous?.revision ?? 0) + 1 }));
+    } catch {
+      setLocation((previous) => previous.status === "granted" ? previous : { status: "denied" });
+      if (requestPermission) Alert.alert(t("home.locationCardTitle"), t("home.locationOff", { defaultValue: "Unable to find your location. Check your device location settings and try again." }));
+    } finally {
+      locationInFlight.current = false;
+      setFindingLocation(false);
+    }
+  }, [setLocation, t]);
+
+  useFocusEffect(useCallback(() => {
+    void findLocation(false);
+  }, [findLocation]));
+
+  const recenter = () => {
+    setShowLocationCard(false);
+    clearLocationSearch();
+    void findLocation(true);
+  };
 
   const categoriesQuery = useCategories();
   const visibleCategories = categoriesQuery.data
@@ -133,12 +184,13 @@ export function HomeScreen({ navigation }: Props) {
   }).current;
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 60 }).current;
 
-  const jobs = (jobsQuery.data?.items ?? []).filter(
+  const allJobs = (jobsQuery.data?.items ?? []).filter(
     (job) =>
       isGloballyVisibleJob(job) &&
       job.clientId !== currentUserId &&
       matchesWorkerCategories(job, workerCategories)
   );
+  const jobs = chipCategory ? allJobs.filter((job) => job.categoryId._id === chipCategory) : allJobs;
   const homeListItems = insertAdvertisements(jobs, advertisementsQuery.data ?? []);
   const activeFilterCount =
     effectiveFilters.categoryIds.length +
@@ -182,6 +234,7 @@ export function HomeScreen({ navigation }: Props) {
       );
       if (searchRevision.current !== revision) return;
       setSearchedLocation({ coords: result.coords, address: result.address });
+      setCameraTarget((previous) => ({ coords: result.coords, revision: (previous?.revision ?? 0) + 1 }));
       setSearchInput(result.address);
       setSearchErrorKey(result.reverseGeocodeFailed ? "locationPicker.reverseFailed" : null);
       Keyboard.dismiss();
@@ -206,7 +259,8 @@ export function HomeScreen({ navigation }: Props) {
     <Screen padded={false} contentGap="$0" safeAreaEdges={["top", "left", "right"]}>
       <CustomerHeader title={t("navigation.home")} />
       <YStack padding="$4" gap="$3">
-        {showLocationCard && location.status !== "granted" ? (
+        <Modal visible={isFocused && showLocationCard && location.status === "denied"} transparent animationType="fade" onRequestClose={() => setShowLocationCard(false)}>
+          <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", padding: 24 }}>
           <Card padding="$4">
             <YStack gap="$3">
               <XStack alignItems="center" gap="$2">
@@ -216,51 +270,25 @@ export function HomeScreen({ navigation }: Props) {
               <Text muted>{t("home.locationCardBody")}</Text>
               <XStack gap="$2">
                 <Button flex={1} variant="outline" onPress={() => setShowLocationCard(false)}>{t("home.locationNotNow")}</Button>
-                <Button flex={1} onPress={() => void requestLocation()}>{t("home.locationEnable")}</Button>
+                <Button flex={1} onPress={recenter}>{t("home.locationEnable")}</Button>
               </XStack>
             </YStack>
           </Card>
-        ) : null}
+          </View>
+        </Modal>
         <XStack gap="$2" alignItems="center">
-          <YStack flex={1}>
-            <Input
-              placeholder={t("home.searchPlaceholder")}
-              value={searchInput}
-              onChangeText={(value) => {
-                setSearchInput(value);
-                setSearchErrorKey(null);
-              }}
-              returnKeyType="search"
-              onSubmitEditing={() => void submitSearch()}
-              editable={!isSearching}
-              rightElement={
-                searchInput.length > 0 ? (
-                  <XStack onPress={clearLocationSearch} padding="$2" accessibilityRole="button" accessibilityLabel={t("filters.clearSearch")}>
-                    <Ionicons name="close-circle" size={18} color="#9AA793" />
-                  </XStack>
-                ) : undefined
-              }
-            />
-          </YStack>
+          <YStack flex={1}><Input
+          placeholder={t("home.searchLocation", { defaultValue: "Search location" })}
+          value={searchInput}
+          onChangeText={(value) => { setSearchInput(value); setSearchErrorKey(null); }}
+          returnKeyType="search"
+          onSubmitEditing={() => void submitSearch()}
+          rightElement={<Pressable onPress={() => void submitSearch()} accessibilityRole="button" accessibilityLabel={t("home.submitSearch")} style={{ padding: 10 }}>{isSearching ? <ActivityIndicator color="#4F8266" /> : <Ionicons name="search" size={20} color="#4F8266" />}</Pressable>}
+          /></YStack>
           <XStack
             width={44}
             height={44}
-            borderRadius={22}
-            borderWidth={1.5}
-            borderColor="$borderColor"
-            backgroundColor="$backgroundStrong"
-            alignItems="center"
-            justifyContent="center"
-            onPress={() => void submitSearch()}
-            accessibilityRole="button"
-            accessibilityLabel={t("home.submitSearch")}
-          >
-            {isSearching ? <ActivityIndicator color="#4F8266" /> : <Ionicons name="search" size={20} color="#4F8266" />}
-          </XStack>
-          <XStack
-            width={44}
-            height={44}
-            borderRadius={22}
+            borderRadius={12}
             borderWidth={1.5}
             borderColor={activeFilterCount > 0 ? "$primary" : "$borderColor"}
             backgroundColor={activeFilterCount > 0 ? "$primary" : "$backgroundStrong"}
@@ -274,44 +302,17 @@ export function HomeScreen({ navigation }: Props) {
           </XStack>
         </XStack>
         {searchErrorKey ? <Text variant="small" color="$danger">{t(searchErrorKey)}</Text> : null}
+        <PillTabs options={[{ value: "map", label: t("home.map") }, { value: "list", label: t("home.list") }]} value={viewMode} onChange={setViewMode} />
 
-        <PillTabs
-          options={[
-            { value: "map", label: t("home.map") },
-            { value: "list", label: t("home.list") },
-          ]}
-          value={viewMode}
-          onChange={setViewMode}
-        />
-
-        {centerCoords ? (
-          <YStack gap="$1">
-            <XStack alignItems="center" justifyContent="space-between">
-              <XStack alignItems="center" gap="$2">
-                <Ionicons name="location-outline" size={16} color="#4F8266" />
-                <Text variant="label">{t("home.searchWithin")}</Text>
-              </XStack>
-              <Text variant="label" color="$primary">{radiusKm} km</Text>
-            </XStack>
-            <Text variant="caption" muted>{t("home.searchRangeHint", { distance: `${radiusKm} km` })}</Text>
-            <Slider
-              minimumValue={MIN_RADIUS_KM}
-              maximumValue={MAX_RADIUS_KM}
-              step={1}
-              value={radiusKm}
-              onValueChange={setRadiusKm}
-              onSlidingComplete={(value) => {
-                setRadiusKm(value);
-                setQueryRadiusKm(value);
-              }}
-              minimumTrackTintColor="#4F8266"
-              maximumTrackTintColor="#DDE3DA"
-              thumbTintColor="#4F8266"
-              accessibilityLabel={t("home.searchWithin")}
-              accessibilityValue={{ min: MIN_RADIUS_KM, max: MAX_RADIUS_KM, now: radiusKm, text: `${radiusKm} km` }}
-            />
-          </YStack>
-        ) : null}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          <Pressable onPress={() => setChipCategory(null)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: chipCategory === null ? "#E6EFE9" : "#E5E7EB", backgroundColor: chipCategory === null ? "#E6EFE9" : "white" }}><Text color={chipCategory === null ? "$primary" : "$color"}>{t("common.all", { defaultValue: "All" })}</Text></Pressable>
+          {(visibleCategories ?? []).map((category) => {
+            const count = allJobs.filter((job) => job.categoryId._id === category._id).length;
+            const active = chipCategory === category._id;
+            const locale = i18n.language.slice(0, 2) as keyof typeof category.name;
+            return <Pressable key={category._id} onPress={() => setChipCategory(category._id)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: active ? "#E6EFE9" : "#E5E7EB", backgroundColor: active ? "#E6EFE9" : "white" }}><Text color={active ? "$primary" : "$color"}>{category.name[locale] ?? category.name.en} ({count})</Text></Pressable>;
+          })}
+        </ScrollView>
       </YStack>
 
       {jobsQuery.isLoading && !hasLoadedJobs && viewMode !== "map" ? (
@@ -329,6 +330,13 @@ export function HomeScreen({ navigation }: Props) {
           userCoords={centerCoords}
           searchedCoords={searchedLocation?.coords ?? null}
           radiusKm={radiusKm}
+          radiusFitRevision={radiusFitRevision}
+          cameraTarget={cameraTarget}
+          findingLocation={findingLocation}
+          onRecenter={recenter}
+          onSearchArea={(coords) => { setSearchedLocation({ coords, address: "" }); setSearchInput(""); }}
+          areaLabel={searchedLocation?.address || ""}
+          radiusControl={<Slider minimumValue={MIN_RADIUS_KM} maximumValue={MAX_RADIUS_KM} step={1} value={radiusKm} onValueChange={setRadiusKm} onSlidingComplete={(value) => { setRadiusKm(value); setQueryRadiusKm(value); setRadiusFitRevision((revision) => revision + 1); }} minimumTrackTintColor="#4A7459" maximumTrackTintColor="#DDE3DA" thumbTintColor="#4A7459" accessibilityLabel={t("home.searchWithin")} />}
           onSelectJob={(job) => navigation.navigate("JobDetail", { jobId: job._id })}
         />
       ) : jobs.length === 0 ? (

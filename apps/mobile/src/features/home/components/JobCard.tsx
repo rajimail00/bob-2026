@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { Text } from "@/components/ui/Text";
 import { color } from "@/design/tokens";
+import { formatDisplayDate } from "@/lib/displayDate";
 import type { SupportedLocale } from "@/lib/i18n";
 import { getCategoryIcon } from "../constants/categoryIcons";
 import type { Job } from "../types/job.types";
@@ -15,7 +16,7 @@ function formatDay(iso: string, locale: string, todayLabel: string) {
   const date = new Date(iso);
   const isToday = date.toDateString() === new Date().toDateString();
   if (isToday) return todayLabel;
-  return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short" }).format(date);
+  return formatDisplayDate(date);
 }
 
 function formatTime(iso: string, locale: string) {

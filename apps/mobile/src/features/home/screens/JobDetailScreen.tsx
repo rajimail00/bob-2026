@@ -1,6 +1,7 @@
 import { ApplicantListRow } from "@/features/applications/components/ApplicantListRow";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
+import { formatDisplayDate } from "@/lib/displayDate";
 import { useState } from "react";
 import { Alert } from "react-native";
 import { XStack, YStack } from "tamagui";
@@ -215,7 +216,7 @@ export function JobDetailScreen({ route, navigation }: Props) {
         <Card gap="$3">
           <XStack flexWrap="wrap" gap="$4">
             <IconValue icon="pricetag-outline" value={new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(job.budget)} />
-            <IconValue icon="calendar-outline" value={new Date(job.date).toLocaleDateString(locale)} />
+            <IconValue icon="calendar-outline" value={formatDisplayDate(job.date)} />
             <IconValue icon="person-outline" value={t("jobDetail.peopleCount", { count: job.peopleNeeded })} />
           </XStack>
           <XStack alignItems="flex-start" gap="$2">
@@ -224,7 +225,7 @@ export function JobDetailScreen({ route, navigation }: Props) {
               {job.address}
             </Text>
           </XStack>
-          <IconValue icon="time-outline" value={t("jobDetail.posted", { date: new Date(job.createdAt).toLocaleDateString(locale) })} muted />
+          <IconValue icon="time-outline" value={t("jobDetail.posted", { date: formatDisplayDate(job.createdAt) })} muted />
         </Card>
 
         {!isOwner ? (

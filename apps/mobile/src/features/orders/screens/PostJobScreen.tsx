@@ -46,6 +46,7 @@ import { color } from "@/design/tokens";
 import { getApiErrorMessage } from "@/lib/apiClient";
 import type { SupportedLocale } from "@/lib/i18n";
 import { useCurrentLocation } from "@/lib/useCurrentLocation";
+import { formatDisplayDate } from "@/lib/displayDate";
 import type { OrdersStackParamList } from "@/navigation/types";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import type { SavedAddress } from "@/features/auth/types/auth.types";
@@ -589,7 +590,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                       />
                     </YStack>
                     <Button variant={isCustomDate ? "primary" : "outline"} size="sm" onPress={openDatePicker}>
-                      {isCustomDate ? values.date.toLocaleDateString(locale) : t("postJob.pickDate")}
+                      {isCustomDate ? formatDisplayDate(values.date) : t("postJob.pickDate")}
                     </Button>
                   </XStack>
                   <BrandDatePicker
@@ -870,7 +871,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                 <Card gap="$3">
                   <XStack flexWrap="wrap" gap="$4">
                     <IconValue icon="pricetag-outline" value={new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(values.budget)} />
-                    <IconValue icon="calendar-outline" value={new Date(values.date).toLocaleDateString(locale)} />
+                    <IconValue icon="calendar-outline" value={formatDisplayDate(values.date)} />
                     <IconValue
                       icon="time-outline"
                       value={new Date(values.date).toLocaleTimeString(locale, {
