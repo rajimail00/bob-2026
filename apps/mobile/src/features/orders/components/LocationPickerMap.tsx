@@ -356,10 +356,16 @@ export function LocationPickerMap({
             }}
           />
         </MapView>
+        {address ? (
+          <XStack pointerEvents="none" position="absolute" top={10} alignSelf="center" maxWidth="90%" paddingHorizontal="$3" paddingVertical="$1" borderRadius="$pill" backgroundColor="$backgroundStrong" alignItems="center" gap="$1" elevation={2}>
+            <Ionicons name="location-outline" size={14} color="#4F8266" />
+            <Text variant="caption" numberOfLines={1} flexShrink={1}>{address}</Text>
+          </XStack>
+        ) : null}
       </YStack>
 
       <Text variant="caption" muted>
-        {isResolving ? t("locationPicker.finding") : address || t("locationPicker.instruction")}
+        {isResolving ? t("locationPicker.finding") : t("locationPicker.instruction")}
       </Text>
       {errorKey ? (
         <Text variant="small" color="$danger">

@@ -5,7 +5,7 @@ import { useFocusEffect, useIsFocused } from "@react-navigation/native";
 import Slider from "@react-native-community/slider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Alert, FlatList, Keyboard, Linking, Modal, Pressable, ScrollView, View, type ViewToken } from "react-native";
+import { ActivityIndicator, Alert, AppState, FlatList, Keyboard, Linking, Modal, Platform, Pressable, ScrollView, View, type ViewToken } from "react-native";
 import { XStack, YStack } from "tamagui";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -71,6 +71,7 @@ export function HomeScreen({ navigation }: Props) {
   const { location, setLocation } = useCurrentLocation(false);
   const [showLocationCard, setShowLocationCard] = useState(true);
   const [findingLocation, setFindingLocation] = useState(false);
+  const [deviceLocationOff, setDeviceLocationOff] = useState(false);
   const [cameraTarget, setCameraTarget] = useState<{ coords: Coords; revision: number } | null>(null);
   const locationInFlight = useRef(false);
   const centerCoords = searchedLocation?.coords ?? (location.status === "granted" ? location.coords : null);
@@ -80,6 +81,16 @@ export function HomeScreen({ navigation }: Props) {
     locationInFlight.current = true;
     setFindingLocation(true);
     try {
+      const servicesEnabled = await ExpoLocation.hasServicesEnabledAsync();
+      setDeviceLocationOff(!servicesEnabled);
+      if (!servicesEnabled) {
+        setLocation({ status: "denied" });
+        if (requestPermission) {
+          if (Platform.OS === "android") await Linking.sendIntent("android.settings.LOCATION_SOURCE_SETTINGS");
+          else await Linking.openSettings();
+        }
+        return;
+      }
       let permission = await ExpoLocation.getForegroundPermissionsAsync();
       if (permission.status !== "granted" && requestPermission) {
         if (!permission.canAskAgain) {
@@ -98,7 +109,7 @@ export function HomeScreen({ navigation }: Props) {
         setLocation({ status: "granted", coords });
         setCameraTarget((previous) => ({ coords, revision: (previous?.revision ?? 0) + 1 }));
       }
-      const current = await ExpoLocation.getCurrentPositionAsync({});
+      const current = await ExpoLocation.getCurrentPositionAsync({ mayShowUserSettingsDialog: false });
       const coords = { lat: current.coords.latitude, lng: current.coords.longitude };
       setLocation({ status: "granted", coords });
       setCameraTarget((previous) => ({ coords, revision: (previous?.revision ?? 0) + 1 }));
@@ -114,6 +125,13 @@ export function HomeScreen({ navigation }: Props) {
   useFocusEffect(useCallback(() => {
     void findLocation(false);
   }, [findLocation]));
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active" && isFocused) void findLocation(false);
+    });
+    return () => subscription.remove();
+  }, [findLocation, isFocused]);
 
   const recenter = () => {
     setShowLocationCard(false);
@@ -267,7 +285,7 @@ export function HomeScreen({ navigation }: Props) {
                 <Ionicons name="location-outline" size={22} color="#4F8266" />
                 <Text variant="h4">{t("home.locationCardTitle")}</Text>
               </XStack>
-              <Text muted>{t("home.locationCardBody")}</Text>
+              <Text muted>{deviceLocationOff ? t("home.locationServicesOff", { defaultValue: "Device location is turned off. Turn it on in your device settings to see nearby jobs." }) : t("home.locationCardBody")}</Text>
               <XStack gap="$2">
                 <Button flex={1} variant="outline" onPress={() => setShowLocationCard(false)}>{t("home.locationNotNow")}</Button>
                 <Button flex={1} onPress={recenter}>{t("home.locationEnable")}</Button>

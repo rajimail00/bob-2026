@@ -1,10 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useMemo, useState } from "react";
+import { findNodeHandle, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, type TextInput } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { XStack, YStack } from "tamagui";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { KeyboardScrollContext } from "@/components/ui/KeyboardScrollContext";
 import { Text } from "@/components/ui/Text";
 import {
   useCreateSavedAddress,
@@ -29,6 +30,17 @@ interface Props {
 }
 
 export function SavedAddressPickerSheet({ visible, savedAddresses, initialCoords, onClose, onSelect }: Props) {
+  const scrollRef = useRef<ScrollView>(null);
+  const focusTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollFocusedInput = useCallback((input: TextInput | null) => {
+    if (!input) return;
+    if (focusTimeout.current) clearTimeout(focusTimeout.current);
+    focusTimeout.current = setTimeout(() => {
+      const handle = findNodeHandle(input);
+      if (handle !== null) scrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(handle, 32, true);
+    }, Platform.OS === "ios" ? 250 : 180);
+  }, []);
+  useEffect(() => () => { if (focusTimeout.current) clearTimeout(focusTimeout.current); }, []);
   const { t } = useTranslation();
   const saveAddress = useSaveAddress();
   const createAddress = useCreateSavedAddress();
@@ -106,9 +118,10 @@ export function SavedAddressPickerSheet({ visible, savedAddresses, initialCoords
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={editingKey ? resetEditor : onClose}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <View style={styles.sheet}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+          <KeyboardScrollContext.Provider value={scrollFocusedInput}>
+          <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
             <XStack alignItems="center" gap="$3">
               <Text variant="h3" flex={1}>{editingKey ? t("savedAddresses.editTitle") : t("savedAddresses.chooseTitle")}</Text>
               <Pressable onPress={editingKey ? resetEditor : onClose} accessibilityRole="button" accessibilityLabel={t("common.cancel")}>
@@ -173,8 +186,9 @@ export function SavedAddressPickerSheet({ visible, savedAddresses, initialCoords
               </YStack>
             )}
           </ScrollView>
+          </KeyboardScrollContext.Provider>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

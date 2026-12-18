@@ -12,6 +12,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   type TextInput,
   View,
 } from "react-native";
@@ -25,8 +26,6 @@ import { CustomerHeader } from "@/components/layout/CustomerHeader";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { KeyboardScrollContext } from "@/components/ui/KeyboardScrollContext";
-import { NumberStepper } from "@/components/ui/NumberStepper";
-import { PillTabs } from "@/components/ui/PillTabs";
 import { Screen } from "@/components/ui/Screen";
 import { Text } from "@/components/ui/Text";
 import { LoadingState } from "@/components/ui/states/LoadingState";
@@ -127,6 +126,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
   const [published, setPublished] = useState(false);
   const [media, setMedia] = useState<UploadedMedia[]>([]);
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [pickedCustomDate, setPickedCustomDate] = useState(false);
   const [draftDate, setDraftDate] = useState(new Date());
   const [datePickerMonth, setDatePickerMonth] = useState(startOfMonth(new Date()));
   const [showTimePicker, setShowTimePicker] = useState(false);
@@ -174,10 +174,6 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
     setLocationValidationError(false);
     clearErrors(["address", "addressDetails"]);
   };
-
-  useEffect(() => {
-    if (step === 2) setSavedAddressPickerOpen(true);
-  }, [step]);
 
   const scrollFocusedInput = useCallback((input: TextInput | null) => {
     if (!input) return;
@@ -317,6 +313,8 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
   };
 
   const openDatePicker = () => {
+    setPickedCustomDate(true);
+    setValue("isEmergency", false, { shouldDirty: true });
     const date = values.date;
     setDraftDate(date);
     setDatePickerMonth(startOfMonth(date));
@@ -566,32 +564,28 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                     {t(`postJob.validation.schedule.${scheduleError}`)}
                   </Text>
                 ) : null}
+                <Card padding="$3" gap="$3">
                 <YStack gap="$2">
-                  <Text variant="label">{t("postJob.dateLabel")}</Text>
-                  <XStack gap="$2" alignItems="center">
-                    <YStack flex={1}>
-                      <PillTabs
-                        options={[
-                          { value: "today", label: t("postJob.today") },
-                          { value: "tomorrow", label: t("postJob.tomorrow") },
-                        ]}
-                        value={isTomorrow ? "tomorrow" : "today"}
-                        onChange={(v) => {
+                  <Text variant="h4">{t("postJob.dateTime", { defaultValue: "Date & Time" })}</Text>
+                  <Text variant="small" muted>{t("postJob.whenHelp", { defaultValue: "When do you need help?" })}</Text>
+                  <XStack gap={8} alignItems="stretch">
+                    {(["today", "tomorrow"] as const).map((v) => {
+                      const active = !pickedCustomDate && (v === "tomorrow" ? isTomorrow : !isTomorrow && !isCustomDate);
+                      return <Pressable key={v} onPress={() => {
                           const d = new Date(
                             Date.now() + (v === "tomorrow" ? 86400000 : 3600000)
                           );
+                          setPickedCustomDate(false);
+                          if (v === "tomorrow") setValue("isEmergency", false, { shouldDirty: true });
                           setValue("date", d);
                           setHasSelectedDate(true);
                           if (hasSelectedTime) {
                             setScheduleError(null);
                             setSubmitError(null);
                           }
-                        }}
-                      />
-                    </YStack>
-                    <Button variant={isCustomDate ? "primary" : "outline"} size="sm" onPress={openDatePicker}>
-                      {isCustomDate ? formatDisplayDate(values.date) : t("postJob.pickDate")}
-                    </Button>
+                        }} accessibilityRole="button" accessibilityState={{ selected: active }} style={{ flex: 1, height: 54, paddingHorizontal: 6, justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: active ? "#4F8266" : "#D1D5DB", borderRadius: 12, backgroundColor: active ? "#4F8266" : "white" }}><Text fontSize={13} color={active ? "white" : "#111827"} fontWeight="600" numberOfLines={1}>{t(`postJob.${v}`)}</Text><Text fontSize={11} color={active ? "white" : "#6B7280"}>{formatDisplayDate(new Date(Date.now() + (v === "tomorrow" ? 86400000 : 0)))}</Text></Pressable>;
+                    })}
+                    <Pressable onPress={openDatePicker} accessibilityRole="button" accessibilityState={{ selected: pickedCustomDate || isCustomDate }} style={{ flex: 1, height: 54, paddingHorizontal: 6, justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: pickedCustomDate || isCustomDate ? "#4F8266" : "#D1D5DB", borderRadius: 12, backgroundColor: pickedCustomDate || isCustomDate ? "#4F8266" : "white" }}><XStack alignItems="center" gap="$1"><Ionicons name="calendar-outline" size={15} color={pickedCustomDate || isCustomDate ? "white" : "#111827"} /><Text fontSize={13} fontWeight="600" color={pickedCustomDate || isCustomDate ? "white" : "#111827"} numberOfLines={1}>{t("postJob.pickDate")}</Text></XStack><Text fontSize={11} color={pickedCustomDate || isCustomDate ? "white" : "#6B7280"} numberOfLines={1}>{isCustomDate ? formatDisplayDate(values.date) : t("postJob.chooseDate", { defaultValue: "Choose date" })}</Text></Pressable>
                   </XStack>
                   <BrandDatePicker
                     visible={showDatePicker}
@@ -614,15 +608,26 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                   />
                 </YStack>
 
-                <YStack gap="$2">
-                  <Text variant="label">{t("postJob.timeLabel")}</Text>
+                {!pickedCustomDate && !isTomorrow && !isCustomDate ? (
+                  <Controller control={control} name="isEmergency" render={({ field }) => (
+                    <XStack backgroundColor="#FEF2F2" borderWidth={1} borderColor="#FECACA" borderRadius={10} paddingHorizontal={12} paddingVertical={6} minHeight={44} marginTop={10} justifyContent="space-between" alignItems="center" gap="$2">
+                      <XStack alignItems="center" gap="$2" flex={1}><Ionicons name="alert-circle-outline" size={20} color="#DC2626" /><Text fontSize={13} fontWeight="600" color="#111827" flexShrink={1}>{t("postJob.emergency")}</Text></XStack>
+                      <Switch value={field.value} onValueChange={field.onChange} trackColor={{ false: "#D1D5DB", true: "#DC2626" }} thumbColor="#FFFFFF" accessibilityLabel={t("postJob.emergency")} />
+                    </XStack>
+                  )} />
+                ) : null}
 
-                  <Button variant="outline" onPress={openTimePicker}>
-                    {values.date.toLocaleTimeString(locale, {
+                <YStack gap="$2">
+                  <XStack justifyContent="space-between" alignItems="center" marginTop={12} gap="$2"><XStack alignItems="center" gap="$2" flex={1}><Ionicons name="time-outline" size={19} color="#374151" /><Text fontSize={14} fontWeight="600" color="#111827">{t("postJob.timeLabel")}</Text></XStack>
+                  <Pressable onPress={openTimePicker} accessibilityRole="button" style={{ height: 38, borderRadius: 10, borderWidth: 1, borderColor: "#D1D5DB", backgroundColor: "white", paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6 }}><Text>{values.date.toLocaleTimeString(locale, {
                       hour: "numeric",
                       minute: "2-digit",
-                    })}
-                  </Button>
+                    })}</Text><Ionicons name="chevron-down" size={16} color="#374151" /></Pressable></XStack>
+                  <XStack gap={6} marginTop={8}>
+                    {([ { label: "Morning", hour: 9 }, { label: "Afternoon", hour: 14 }, { label: "Evening", hour: 18 } ] as const).map((preset) => (
+                      <Pressable key={preset.hour} onPress={() => { const next = new Date(values.date); next.setHours(preset.hour, 0, 0, 0); setValue("date", next, { shouldDirty: true }); setHasSelectedTime(true); setScheduleError(null); setSubmitError(null); }} accessibilityRole="button" style={{ flex: 1, minWidth: 0, height: 32, borderRadius: 16, borderWidth: 1, borderColor: "#E5E7EB", backgroundColor: "#F9FAFB", alignItems: "center", justifyContent: "center" }}><Text fontSize={10.5} numberOfLines={1}>{t(`postJob.timePreset.${preset.label.toLowerCase()}`, { defaultValue: preset.label })} {new Date(2000, 0, 1, preset.hour).toLocaleTimeString(locale, { hour: "numeric" })}</Text></Pressable>
+                    ))}
+                  </XStack>
 
                   <BrandTimePicker
                     visible={showTimePicker}
@@ -641,6 +646,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                     }}
                   />
                 </YStack>
+                </Card>
 
                 <View
                   onLayout={(event) => {
@@ -648,10 +654,11 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                   }}
                 >
                   <YStack gap="$2">
-                    <Text variant="label">{t("postJob.addressLabel")}</Text>
-                    <Button variant="outline" onPress={() => setSavedAddressPickerOpen(true)}>
-                      {t("savedAddresses.changeAddress")}
-                    </Button>
+                    <Text variant="label">{t("postJob.locationHeading", { defaultValue: "Location" })}</Text>
+                    <Pressable onPress={() => setSavedAddressPickerOpen(true)} accessibilityRole="button" style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, backgroundColor: "#E6EFE9", borderWidth: 1, borderColor: "#C7DDCE" }}>
+                      <Ionicons name="location-outline" size={16} color="#3D6B52" />
+                      <Text variant="small" color="$primary">{t("savedAddresses.chooseSaved", { defaultValue: "Choose from saved addresses" })} →</Text>
+                    </Pressable>
                     {location.status === "granted" ? (
                       <Controller
                         control={control}
@@ -707,29 +714,39 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                     control={control}
                     name="addressDetails"
                     render={({ field }) => (
+                      <View>
                       <Input
-                        label={t("postJob.addressDetailsLabel")}
                         placeholder={t("postJob.addressDetailsPlaceholder")}
+                        accessibilityLabel={t("postJob.addressDetailsLabel")}
+                        error={errors.addressDetails ? t(errors.addressDetails.message ?? "postJob.validation.addressDetailsRequired", { defaultValue: "Enter a house or flat number, floor, or landmark." }) : undefined}
+                        style={{ paddingLeft: 42 }}
                         value={field.value ?? ""}
                         onChangeText={field.onChange}
                         onBlur={field.onBlur}
                         onFocus={() => scrollFieldIntoView("addressDetails")}
                         maxLength={200}
                       />
+                      <View pointerEvents="none" style={{ position: "absolute", left: 14, top: 16 }}><Ionicons name="home-outline" size={20} color="#758078" /></View>
+                      </View>
                     )}
                   />
                 </View>
 
-                <YStack gap="$2">
-                  <Text variant="label">{t("postJob.peopleNeeded")}</Text>
+                <Text variant="label">{t("postJob.requirementsBudget", { defaultValue: "Requirements & Budget" })}</Text>
+                <XStack alignItems="center" justifyContent="space-between" gap="$3">
+                  <Text variant="body" flex={1}>{t("postJob.peopleNeeded")}</Text>
                   <Controller
                     control={control}
                     name="peopleNeeded"
                     render={({ field }) => (
-                      <NumberStepper value={field.value} onChange={field.onChange} min={1} max={MAX_PEOPLE} />
+                      <XStack alignItems="center" gap="$3">
+                        <Pressable onPress={() => field.onChange(Math.max(1, field.value - 1))} disabled={field.value <= 1} accessibilityRole="button" accessibilityLabel={t("accessibility.decrease")} style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: "#CBD5D1", alignItems: "center", justifyContent: "center", opacity: field.value <= 1 ? 0.45 : 1 }}><Ionicons name="remove" size={20} color="#4F8266" /></Pressable>
+                        <Text variant="h4">{field.value}</Text>
+                        <Pressable onPress={() => field.onChange(Math.min(MAX_PEOPLE, field.value + 1))} disabled={field.value >= MAX_PEOPLE} accessibilityRole="button" accessibilityLabel={t("accessibility.increase")} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "#4F8266", alignItems: "center", justifyContent: "center", opacity: field.value >= MAX_PEOPLE ? 0.45 : 1 }}><Ionicons name="add" size={20} color="white" /></Pressable>
+                      </XStack>
                     )}
                   />
-                </YStack>
+                </XStack>
 
                 <View
                   onLayout={(event) => {
@@ -740,8 +757,13 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                     control={control}
                     name="budget"
                     render={({ field }) => (
+                      <XStack alignItems="center" gap="$3">
+                      <Text variant="body" flex={1}>{t("postJob.budgetLabel")}</Text>
+                      <YStack flex={1.25} position="relative">
                       <Input
-                        label={t("postJob.budgetLabel")}
+                        accessibilityLabel={t("postJob.budgetLabel")}
+                        placeholder={t("postJob.budgetPlaceholder", { defaultValue: "Enter budget (e.g. 25)" })}
+                        style={{ paddingLeft: 38 }}
                         keyboardType="number-pad"
                         value={field.value ? String(field.value) : ""}
                         onChangeText={(v) => {
@@ -753,6 +775,9 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                         onBlur={field.onBlur}
                         error={errors.budget ? t(errors.budget.message ?? "") : undefined}
                       />
+                      <View pointerEvents="none" style={{ position: "absolute", left: 14, top: 15 }}><Text color="$colorMuted">€</Text></View>
+                      </YStack>
+                      </XStack>
                     )}
                   />
                 </View>
@@ -824,32 +849,6 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                   </XStack>
                 </YStack>
 
-                <Controller
-                  control={control}
-                  name="isEmergency"
-                  render={({ field }) => (
-                    <XStack
-                      justifyContent="space-between"
-                      alignItems="center"
-                      onPress={() => field.onChange(!field.value)}
-                      accessibilityRole="switch"
-                      accessibilityLabel={t("postJob.emergency")}
-                      accessibilityState={{ checked: field.value }}
-                    >
-                      <Text variant="body">{t("postJob.emergency")}</Text>
-                      <XStack
-                        width={48}
-                        height={28}
-                        borderRadius={14}
-                        backgroundColor={field.value ? "$primary" : "$neutral200"}
-                        padding={2}
-                        justifyContent={field.value ? "flex-end" : "flex-start"}
-                      >
-                        <YStack width={24} height={24} borderRadius={12} backgroundColor="$backgroundStrong" />
-                      </XStack>
-                    </XStack>
-                  )}
-                />
               </YStack>
             ) : null}
 
@@ -910,14 +909,14 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                 </YStack>
               ) : null}
 
-              <XStack gap="$3">
+              <XStack gap={12} alignItems="center" justifyContent="space-between">
                 {step > 0 ? (
-                  <Button variant="outline" onPress={goBack}>
+                  <Button variant="outline" onPress={goBack} borderRadius={12} borderColor="#4F8266" paddingHorizontal={24}>
                     {t("common.back")}
                   </Button>
                 ) : null}
                 {step < STEP_COUNT - 1 ? (
-                  <Button onPress={goNext} fullWidth={step === 0}>
+                  <Button onPress={goNext} flex={1} height={46} borderRadius={12} backgroundColor="#4F8266">
                     {t("common.continue")}
                   </Button>
                 ) : (

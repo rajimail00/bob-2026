@@ -29,7 +29,9 @@ export async function sendVerificationEmail(to: string, code: string, locale: st
 }
 
 export async function sendPasswordResetEmail(to: string, code: string, locale: string): Promise<void> {
-  const subject = RESET_SUBJECT_BY_LOCALE[locale] ?? RESET_SUBJECT_BY_LOCALE.en;
+  const subject = RESET_SUBJECT_BY_LOCALE[locale] ?? RESET_SUBJECT_BY_LOCALE.en!;
+  const body = RESET_BODY_BY_LOCALE[locale] ?? RESET_BODY_BY_LOCALE.en!;
+  const copyHint = RESET_COPY_HINT_BY_LOCALE[locale] ?? RESET_COPY_HINT_BY_LOCALE.en!;
 
   if (!transporter) {
     // A reset code is an authentication secret, so never print it to logs.
@@ -41,9 +43,35 @@ export async function sendPasswordResetEmail(to: string, code: string, locale: s
     from: env.SMTP_FROM,
     to,
     subject,
-    text: `${code}\n\n${RESET_BODY_BY_LOCALE[locale] ?? RESET_BODY_BY_LOCALE.en}`,
+    text: `${subject}\n\n${code}\n\n${copyHint}\n\n${body}`,
+    html: `<!doctype html>
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;padding:24px 12px;background-color:#f3f6f3;font-family:Arial,sans-serif;color:#1f2937;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;margin:0 auto;background-color:#ffffff;border-radius:14px;">
+    <tr><td style="padding:32px 28px;text-align:center;">
+      <p style="margin:0 0 24px;color:#4f8266;font-size:20px;font-weight:bold;">BOB</p>
+      <h1 style="margin:0 0 16px;font-size:24px;line-height:1.3;">${escapeHtml(subject)}</h1>
+      <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#4b5563;">${escapeHtml(body)}</p>
+      <div style="padding:18px;background-color:#eef5f0;border:1px solid #d3e4d8;border-radius:10px;">
+        <span style="font-size:32px;font-weight:bold;letter-spacing:5px;color:#366346;">${escapeHtml(code)}</span>
+      </div>
+      <p style="margin:16px 0 0;font-size:13px;line-height:1.5;color:#6b7280;">${escapeHtml(copyHint)}</p>
+    </td></tr>
+  </table>
+</body></html>`,
   });
 }
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
+}
+
+const RESET_COPY_HINT_BY_LOCALE: Record<string, string> = {
+  en: "Select and copy the code, then enter it in the BOB app.",
+  de: "Wähle den Code aus und kopiere ihn. Gib ihn dann in der BOB-App ein.",
+  es: "Selecciona y copia el código; después introdúcelo en la aplicación BOB.",
+  fr: "Sélectionnez et copiez le code, puis saisissez-le dans l’application BOB.",
+};
 
 const SUBJECT_BY_LOCALE: Record<string, string> = {
   en: "Your BOB verification code",
