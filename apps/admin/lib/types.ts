@@ -52,7 +52,7 @@ export interface AdminUser extends AdminSessionUser {
 
 export interface AuditEntry { _id: string; action: string; targetType: string; targetId: string; createdAt: string }
 export interface UserStats { jobsPosted: number; jobsAssigned: number; jobsCompleted: number; applications: number; reviews: number; tickets: number; audits: AuditEntry[] }
-export interface Category { _id: string; slug: string; name: LocalizedText; icon: string; imageUrl?: string | null; order: number; createdAt: string; updatedAt: string }
+export interface Category { _id: string; slug: string; name: LocalizedText; icon: string; imageUrl?: string | null; order: number; hidden?: boolean; createdAt: string; updatedAt: string }
 export interface PersonRef { _id: string; firstName?: string; lastName?: string; email: string; photoUrl?: string }
 export interface AdminJob {
   _id: string; title: string; description: string; media: { url: string; type: "photo" | "video" }[];

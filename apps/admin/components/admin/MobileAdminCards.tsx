@@ -49,7 +49,7 @@ export function MobileCategoryCards({ items, onCreate, onEdit, onDelete }: { ite
   return <section className="native-category-grid admin-mobile-only" aria-label="Existing categories"><button className="button button-primary native-mobile-create" onClick={onCreate}><Icon name="plus" />Add category</button>{items.map((item) => <article className="native-category-card" key={item._id}>
     {item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className="native-category-placeholder"><Icon name="categories" size={34} /></span>}
     <strong>{item.name.en}</strong>
-    <div><button onClick={() => onEdit(item)} aria-label={`Edit ${item.name.en}`}><Icon name="edit" /></button><button className="danger" onClick={() => onDelete(item)} aria-label={`Delete ${item.name.en}`}><Icon name="trash" /></button></div>
+    <div><button type="button" onClick={() => onEdit(item)} aria-label={`Edit ${item.name.en}`}><Icon name="edit" /></button><button type="button" className="danger" onClick={() => onDelete(item)} aria-label={`Delete ${item.name.en}`}><Icon name="trash" /></button></div>
   </article>)}</section>;
 }
 
