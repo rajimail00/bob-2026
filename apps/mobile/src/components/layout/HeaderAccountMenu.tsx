@@ -10,9 +10,10 @@ import { useLogout } from "@/features/auth/hooks/useAuthMutations";
 interface HeaderAccountMenuProps {
   visible: boolean;
   onClose: () => void;
+  onProfile?: () => void;
 }
 
-export function HeaderAccountMenu({ visible, onClose }: HeaderAccountMenuProps) {
+export function HeaderAccountMenu({ visible, onClose, onProfile }: HeaderAccountMenuProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const logout = useLogout();
@@ -49,6 +50,7 @@ export function HeaderAccountMenu({ visible, onClose }: HeaderAccountMenuProps) 
           shadowRadius={14}
           shadowOffset={{ width: 0, height: 6 }}
         >
+          {onProfile ? <MenuAction label={t("navigation.profile")} icon="person-outline" disabled={logout.isPending} onPress={onProfile} /> : null}
           <MenuAction
             label={t("common.logout")}
             icon="log-out-outline"

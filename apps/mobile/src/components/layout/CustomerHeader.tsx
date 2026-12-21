@@ -72,6 +72,7 @@ export function CustomerHeader({ title, showBack = false }: { title: string; sho
       <HeaderAccountMenu
         visible={accountMenuOpen}
         onClose={() => setAccountMenuOpen(false)}
+        onProfile={() => { setAccountMenuOpen(false); navigation.navigate("Profile", { screen: "ProfileOverview" }); }}
       />
     </>
   );

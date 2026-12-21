@@ -14,6 +14,7 @@ import { LoadingState } from "@/components/ui/states/LoadingState";
 import { adminApi } from "../api/admin.api";
 import { AdminHeader } from "../components/AdminHeader";
 import { CategoryImagePicker } from "../components/CategoryImagePicker";
+import { getCategoryIcon } from "@/features/home/constants/categoryIcons";
 import {
   adminKeys,
   useAdminCategories,
@@ -43,6 +44,7 @@ export function AdminCategoriesScreen() {
   const remove = useDeleteAdminCategory();
   const client = useQueryClient();
   const [editing, setEditing] = useState<Category>();
+  const [editorOpen, setEditorOpen] = useState(false);
   const [slug, setSlug] = useState("");
   const [icon, setIcon] = useState("briefcase-outline");
   const [imageUrl, setImageUrl] = useState<string>();
@@ -51,6 +53,7 @@ export function AdminCategoriesScreen() {
   const currentLocale = i18n.language as keyof LocalizedText;
 
   const reset = () => {
+    setEditorOpen(false);
     setEditing(undefined);
     setSlug("");
     setIcon("briefcase-outline");
@@ -59,11 +62,17 @@ export function AdminCategoriesScreen() {
   };
 
   const choose = (category: Category) => {
+    setEditorOpen(true);
     setEditing(category);
     setSlug(category.slug);
     setIcon(category.icon);
     setImageUrl(category.imageUrl ?? undefined);
     setNames(category.name);
+  };
+
+  const startCreate = () => {
+    reset();
+    setEditorOpen(true);
   };
 
   const normalizedSlug = normalizeCategorySlug(slug).replace(/-+$/, "");
@@ -104,17 +113,48 @@ export function AdminCategoriesScreen() {
     ]);
   };
 
+  const toggleHidden = (category: Category) => {
+    update.mutate({ id: category._id, hidden: !category.hidden }, {
+      onSuccess: () => setEditing((current) => current?._id === category._id ? { ...current, hidden: !category.hidden } : current),
+    });
+  };
+
   const filteredCategories = query.data?.filter((item) =>
     Object.values(item.name).some((name) => name.toLowerCase().includes(search.trim().toLowerCase()))
   );
 
+  if (editorOpen) {
+    return (
+      <Screen scroll padded={false} scrollBottomPadding={24}>
+        <AdminHeader title={editing ? "Edit Category" : "Add Category"} showBack hideAccount />
+        <YStack padding="$4" gap="$4">
+          <Text color="$primary" backgroundColor="$brand50" paddingHorizontal="$3" paddingVertical="$2" borderRadius={20} alignSelf="flex-start">Admin Panel • {editing ? `Category: ${editing.name.en}` : "New Category"}</Text>
+          <Card elevated backgroundColor="$brand50" borderRadius={14} alignItems="center" gap="$3">
+            <Ionicons name={getCategoryIcon(editing?.slug ?? slug)} size={54} color="#4F8266" />
+            <Text variant="h4">{editing ? `${editing.name.en} Icon` : "Category Icon"}</Text>
+            <CategoryImagePicker imageUrl={imageUrl} onChange={setImageUrl} />
+          </Card>
+          <Card elevated gap="$3" borderRadius={14}>
+            <Text variant="h4">Category Name (4 Languages)</Text>
+            {localeCodes.map((locale) => <Input key={locale} label={locale.toUpperCase()} value={names[locale]} onChangeText={(value) => setNames((current) => ({ ...current, [locale]: value }))} />)}
+          </Card>
+          {editing ? <Card elevated borderRadius={14} gap="$2"><XStack justifyContent="space-between" alignItems="center"><YStack flex={1}><Text variant="h4">App Visibility</Text><Text muted>Show this category to users on the job posting screen.</Text></YStack><Pressable onPress={() => toggleHidden(editing)}><Ionicons name={editing.hidden ? "eye-off-outline" : "eye-outline"} size={28} color="#4F8266" /></Pressable></XStack><Text color="$colorMuted">{editing.hidden ? "Hidden from users" : "Visible to users"}</Text></Card> : null}
+          <Button fullWidth disabled={!valid} loading={create.isPending || update.isPending} onPress={save}>{editing ? "Save Changes" : "Create Category"}</Button>
+          {editing ? <Button fullWidth variant="destructive" onPress={() => confirmDelete(editing)}>Delete Category</Button> : null}
+        </YStack>
+      </Screen>
+    );
+  }
+
   return (
     <Screen scroll padded={false} scrollBottomPadding={24}>
-      <AdminHeader title={t("admin.settings.categories")} showBack />
+      <AdminHeader title="Categories" showBack hideAccount />
       <YStack padding="$4" gap="$4">
-        <Text muted>{t("admin.categories.description")}</Text>
+        <Text color="$primary" backgroundColor="$brand50" paddingHorizontal="$3" paddingVertical="$2" borderRadius={20} alignSelf="flex-start">Admin Panel • Category Management</Text>
+        <Text variant="h2">Manage Categories</Text>
+        <Text muted>Tap any category to edit, hide, or delete. Tap + to create new.</Text>
 
-        <Card elevated gap="$4">
+        <Card elevated gap="$4" display="none">
           <Text variant="h4">{editing ? t("admin.categories.edit") : t("admin.categories.add")}</Text>
           <CategoryImagePicker imageUrl={imageUrl} onChange={setImageUrl} />
           <Input
@@ -154,13 +194,6 @@ export function AdminCategoriesScreen() {
           ) : null}
         </Card>
 
-        <Input
-          placeholder={t("admin.common.search")}
-          aria-label={t("admin.categories.searchLabel")}
-          value={search}
-          onChangeText={setSearch}
-        />
-
         {query.isLoading ? (
           <LoadingState />
         ) : query.isError ? (
@@ -168,16 +201,16 @@ export function AdminCategoriesScreen() {
         ) : (
           <YStack gap="$3">
             <Text variant="h4">{t("admin.categories.existing")}</Text>
-            <XStack flexWrap="wrap" justifyContent="space-between" gap="$3">
+            <XStack flexWrap="wrap" gap="$3">
               {filteredCategories?.map((item) => (
-                <Card key={item._id} elevated width="47.5%" padding="$3" gap="$2">
+                <Card key={item._id} elevated flexBasis="31%" width="31%" flexGrow={0} flexShrink={0} minHeight={124} padding="$3" gap="$2" opacity={item.hidden ? 0.48 : 1}>
                   <Pressable onPress={() => choose(item)} role="button" aria-label={t("admin.categories.editCategory", { name: item.name[currentLocale] || item.name.en })}>
-                    <YStack alignItems="center" gap="$2">
+                    <YStack alignItems="center" justifyContent="center" gap="$2">
                       {item.imageUrl ? (
-                        <Image source={{ uri: item.imageUrl }} resizeMode="cover" style={{ width: "100%", aspectRatio: 1, borderRadius: 12 }} />
+                        <Image source={{ uri: item.imageUrl }} resizeMode="cover" style={{ width: 48, height: 48, borderRadius: 24 }} />
                       ) : (
-                        <YStack width="100%" aspectRatio={1} borderRadius="$md" backgroundColor="$brand100" alignItems="center" justifyContent="center">
-                          <Ionicons name={(Ionicons.glyphMap[item.icon as keyof typeof Ionicons.glyphMap] ? item.icon : "briefcase-outline") as keyof typeof Ionicons.glyphMap} size={34} color="#4F8266" />
+                        <YStack width={52} height={52} borderRadius={26} backgroundColor="$brand100" alignItems="center" justifyContent="center">
+                          <Ionicons name={getCategoryIcon(item.slug)} size={34} color="#4F8266" />
                         </YStack>
                       )}
                       <Text color="$primary" fontWeight="600" textAlign="center" numberOfLines={2}>
@@ -185,17 +218,12 @@ export function AdminCategoriesScreen() {
                       </Text>
                     </YStack>
                   </Pressable>
-                  <XStack justifyContent="space-around" borderTopWidth={1} borderColor="$borderColor" paddingTop="$2">
-                    <Pressable onPress={() => choose(item)} role="button" aria-label={t("admin.categories.edit")} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-                      <Ionicons name="create-outline" size={22} color="#4F8266" />
-                    </Pressable>
-                    <Pressable onPress={() => confirmDelete(item)} role="button" aria-label={t("admin.categories.delete")} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-                      <Ionicons name="trash-outline" size={22} color="#C1554B" />
-                    </Pressable>
-                  </XStack>
+                  {item.hidden ? <Text fontSize={10} color="$colorMuted" textAlign="center">Hidden</Text> : null}
                 </Card>
               ))}
+              <Pressable onPress={startCreate} style={{ width: "31.5%", minHeight: 150, borderWidth: 2, borderStyle: "dashed", borderColor: "#4F8266", borderRadius: 14, backgroundColor: "#F0F7F3", alignItems: "center", justifyContent: "center", gap: 8 }}><Ionicons name="add" size={34} color="#4F8266" /><Text color="$primary" fontWeight="600">Add Category</Text></Pressable>
             </XStack>
+            <Text muted>Tip: Hidden categories are marked with a muted badge.</Text>
           </YStack>
         )}
       </YStack>

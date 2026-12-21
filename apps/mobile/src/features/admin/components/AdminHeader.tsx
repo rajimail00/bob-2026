@@ -15,7 +15,7 @@ import { useAdminNotifications } from "../hooks/useAdmin";
 import type { AdminStackParamList } from "@/navigation/types";
 import { useTranslation } from "react-i18next";
 
-export function AdminHeader({ title, showBack = false }: { title: string; showBack?: boolean }) {
+export function AdminHeader({ title, showBack = false, hideAccount = false }: { title: string; showBack?: boolean; hideAccount?: boolean }) {
   const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
@@ -52,11 +52,11 @@ export function AdminHeader({ title, showBack = false }: { title: string; showBa
             {unread > 0 ? <Circle position="absolute" right={0} top={0} size={18} backgroundColor="$danger"><Text variant="caption" color="white">{unread > 9 ? "9+" : unread}</Text></Circle> : null}
           </Pressable>
         ) : null}
-        <Pressable onPress={() => setAccountMenuOpen((open) => !open)} role="button" aria-label={t("admin.accessibility.account")} accessibilityState={{ expanded: accountMenuOpen }} style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+        {!hideAccount ? <Pressable onPress={() => setAccountMenuOpen((open) => !open)} role="button" aria-label={t("admin.accessibility.account")} accessibilityState={{ expanded: accountMenuOpen }} style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
           <Circle size={42} backgroundColor="white" alignItems="center" justifyContent="center">
             <Avatar uri={user?.photoUrl} name={name} size={38} />
           </Circle>
-        </Pressable>
+        </Pressable> : null}
       </XStack>
       <HeaderAccountMenu
         visible={accountMenuOpen}

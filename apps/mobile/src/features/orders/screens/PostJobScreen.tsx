@@ -570,7 +570,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                   <Text variant="small" muted>{t("postJob.whenHelp", { defaultValue: "When do you need help?" })}</Text>
                   <XStack gap={8} alignItems="stretch">
                     {(["today", "tomorrow"] as const).map((v) => {
-                      const active = !pickedCustomDate && (v === "tomorrow" ? isTomorrow : !isTomorrow && !isCustomDate);
+                      const active = hasSelectedDate && !pickedCustomDate && (v === "tomorrow" ? isTomorrow : !isTomorrow && !isCustomDate);
                       return <Pressable key={v} onPress={() => {
                           const d = new Date(
                             Date.now() + (v === "tomorrow" ? 86400000 : 3600000)
@@ -608,7 +608,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                   />
                 </YStack>
 
-                {!pickedCustomDate && !isTomorrow && !isCustomDate ? (
+                {hasSelectedDate && !pickedCustomDate && !isTomorrow && !isCustomDate ? (
                   <Controller control={control} name="isEmergency" render={({ field }) => (
                     <XStack backgroundColor="#FEF2F2" borderWidth={1} borderColor="#FECACA" borderRadius={10} paddingHorizontal={12} paddingVertical={6} minHeight={44} marginTop={10} justifyContent="space-between" alignItems="center" gap="$2">
                       <XStack alignItems="center" gap="$2" flex={1}><Ionicons name="alert-circle-outline" size={20} color="#DC2626" /><Text fontSize={13} fontWeight="600" color="#111827" flexShrink={1}>{t("postJob.emergency")}</Text></XStack>
