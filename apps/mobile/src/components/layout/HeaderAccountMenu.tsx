@@ -51,6 +51,7 @@ export function HeaderAccountMenu({ visible, onClose, onProfile }: HeaderAccount
           shadowOffset={{ width: 0, height: 6 }}
         >
           {onProfile ? <MenuAction label={t("navigation.profile")} icon="person-outline" disabled={logout.isPending} onPress={onProfile} /> : null}
+          {onProfile ? <View style={styles.menuDivider} /> : null}
           <MenuAction
             label={t("common.logout")}
             icon="log-out-outline"
@@ -95,5 +96,10 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.08)",
+  },
+  menuDivider: {
+    height: 1,
+    backgroundColor: colorToken.neutral200,
+    marginHorizontal: 16,
   },
 });

@@ -22,7 +22,10 @@ export function CategoryTile({ category, label, isSelected, onPress }: CategoryT
       backgroundColor={isSelected ? "$primary" : "$backgroundStrong"}
       paddingHorizontal="$3"
       paddingVertical="$4"
-      width="31%"
+      flex={1}
+      minWidth={96}
+      maxWidth={180}
+      minHeight={116}
       alignItems="center"
       justifyContent="center"
       gap="$2"

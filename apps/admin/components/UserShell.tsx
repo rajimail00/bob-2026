@@ -76,7 +76,7 @@ export function UserShell({ user, children }: { user: PortalUser; children: Reac
         </Link>
         <details className="user-account-menu">
           <summary className="user-account"><span className="avatar">{user.photoUrl ? <img src={user.photoUrl} alt=""/> : initials}</span><span><strong>{name}</strong><small>{user.email}</small></span><span className="account-chevron">⌄</span></summary>
-          <div className="account-popover"><div className="account-popover-head"><strong>{name}</strong><small>{user.email}</small></div><LogoutButton label={t("common.logout")} loadingLabel={t("common.loading")} /><div className="account-menu-divider"/><button className="account-delete-button" type="button" onClick={() => void deleteAccount()} disabled={deletingAccount}><span aria-hidden="true">⊘</span>{deletingAccount ? t("common.loading") : t("profile.deactivateTitle")}</button></div>
+          <div className="account-popover"><div className="account-popover-head"><strong>{name}</strong><small>{user.email}</small></div><Link href="/portal/profile"><Icon name="users" size={17}/>{t("navigation.profile")}</Link><div className="account-menu-divider"/><LogoutButton label={t("common.logout")} loadingLabel={t("common.loading")} /><div className="account-menu-divider"/><button className="account-delete-button" type="button" onClick={() => void deleteAccount()} disabled={deletingAccount}><span aria-hidden="true">⊘</span>{deletingAccount ? t("common.loading") : t("profile.deactivateTitle")}</button></div>
         </details>
       </header>
       <main className="user-content">{children}</main>

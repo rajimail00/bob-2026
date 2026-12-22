@@ -2,12 +2,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
 import { searchPrecisePlace } from "@/features/orders/api/location.api";
 
 type Place = { name: string; address: string; latitude: number; longitude: number };
 type Props = { visible: boolean; language: string; coords: { lat: number; lng: number } | null; activeAddress: string; onClose: () => void; onCurrentLocation: () => void; onSelect: (place: Place) => void };
 
 export function LocationSearchModal({ visible, language, coords, activeAddress, onClose, onCurrentLocation, onSelect }: Props) {
+  const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [recents, setRecents] = useState<Place[]>([]);
   const [shortcuts, setShortcuts] = useState<Partial<Record<"Home" | "Work", Place>>>({});
@@ -54,7 +56,7 @@ export function LocationSearchModal({ visible, language, coords, activeAddress, 
   return <Modal visible={visible} animationType="fade" onRequestClose={onClose}><SafeAreaView style={{ flex: 1, backgroundColor: "white" }}>
     <View style={{ margin: 14, paddingHorizontal: 14, height: 52, borderRadius: 24, backgroundColor: "#F3F4F6", flexDirection: "row", alignItems: "center", gap: 12 }}>
       <Pressable onPress={onClose} accessibilityLabel="Close location search"><Ionicons name="arrow-back" size={24} color="#374151" /></Pressable>
-      {visible ? <TextInput autoFocus value={query} onChangeText={setQuery} placeholder="Search location" style={{ flex: 1, fontSize: 17, color: "#111827" }} /> : null}
+      {visible ? <TextInput autoFocus value={query} onChangeText={setQuery} placeholder={t("home.searchLocation", { defaultValue: "Search location" })} style={{ flex: 1, fontSize: 17, color: "#111827" }} /> : null}
       {query ? <Pressable onPress={() => setQuery("")} accessibilityLabel="Clear search"><Ionicons name="close" size={24} color="#374151" /></Pressable> : null}
     </View>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16, gap: 20 }}>
