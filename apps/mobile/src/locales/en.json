@@ -55,6 +55,9 @@
     "map": "Map",
     "list": "List",
     "searchPlaceholder": "Search location",
+    "searchLocation": "Search location",
+    "findingLocation": "Finding your location…",
+    "radiusShowing": "Radius: {{distance}} km • Showing {{count}} jobs nearby",
     "submitSearch": "Search location",
     "searchWithin": "Search within",
     "searchRangeHint": "Showing jobs within {{distance}} of your selected location.",
@@ -233,7 +236,7 @@
     "selectOption": "Select {{language}}",
     "updateError": "Your preferred language could not be saved."
   },
-  "postJob": {
+  "postJob": { "dateTime": "Date & Time", "whenHelp": "When do you need help?", "locationHeading": "Location", "requirementsBudget": "Requirements & Budget", "timePreset": { "morning": "Morning", "afternoon": "Afternoon", "evening": "Evening" },
     "helpHeading": "What do you need help with?",
     "describeHeading": "Describe the job",
     "mediaOptional": "Photos & videos (optional)",

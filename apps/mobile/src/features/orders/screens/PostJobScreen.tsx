@@ -762,7 +762,7 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                       <YStack flex={1.25} position="relative">
                       <Input
                         accessibilityLabel={t("postJob.budgetLabel")}
-                        placeholder={t("postJob.budgetPlaceholder", { defaultValue: "Enter budget (e.g. 25)" })}
+                        placeholder={t("postJob.budgetPlaceholder", { defaultValue: t("postJob.budgetLabel") })}
                         style={{ paddingLeft: 38 }}
                         keyboardType="number-pad"
                         value={field.value ? String(field.value) : ""}
