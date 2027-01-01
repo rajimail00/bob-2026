@@ -100,8 +100,10 @@ export function ChatScreen({ route, navigation }: Props) {
   const participantName = `${participant?.firstName ?? ""} ${participant?.lastName ?? ""}`.trim() || t("chat.title");
 
   useLayoutEffect(() => {
-    navigation.setOptions({ title: participantName });
-  }, [navigation, participantName]);
+    navigation.setOptions({
+      title: "",
+    });
+  }, [navigation]);
 
   const onSend = async () => {
     const trimmed = text.trim();

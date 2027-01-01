@@ -15,19 +15,19 @@ export function OrdersStackNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="OrdersList" component={OrdersScreen} />
-      <Stack.Screen name="JobDetail" component={JobDetailScreen} options={{ headerShown: true, title: "" }} />
+      <Stack.Screen name="JobDetail" component={JobDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen
         name="EditJob"
         component={PostJobScreen}
-        options={{ headerShown: true, title: t("jobEditing.title") }}
+        options={{ headerShown: false }}
       />
       <Stack.Screen
         name="RepostJob"
         component={PostJobScreen}
-        options={{ headerShown: true, title: t("jobReposting.action") }}
+        options={{ headerShown: false }}
       />
-      <Stack.Screen name="ApplicantProfile" component={ApplicantProfileScreen} options={{ headerShown: true, title: t("applications.profileTitle") }} />
-      <Stack.Screen name="Chat" component={ChatScreen} options={{ headerShown: true, title: t("chat.title") }} />
+      <Stack.Screen name="ApplicantProfile" component={ApplicantProfileScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="Chat" component={ChatScreen} options={{ headerShown: true }} />
       <Stack.Screen
         name="WorkerProfileSetup"
         component={WorkerProfileSetupScreen}

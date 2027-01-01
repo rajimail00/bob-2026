@@ -5,7 +5,6 @@ import { ActivityIndicator, Image, Pressable, ScrollView } from "react-native";
 import { useTranslation } from "react-i18next";
 import { XStack, YStack } from "tamagui";
 import { Button } from "@/components/ui/Button";
-import { CustomerHeader } from "@/components/layout/CustomerHeader";
 import { Card } from "@/components/ui/Card";
 import { Screen } from "@/components/ui/Screen";
 import { StatusPill } from "@/components/ui/StatusPill";
@@ -49,6 +48,8 @@ export function ProfileScreen({ navigation }: Props) {
     .slice(0, 2);
   const dateFormatter = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" });
 
+  const signOut = useAuthStore((state) => state.signOut);
+
   const openJob = (jobId: string) => {
     navigation.getParent<NavigationProp<MainTabParamList>>()?.navigate("Orders", {
       screen: "JobDetail",
@@ -56,13 +57,25 @@ export function ProfileScreen({ navigation }: Props) {
     });
   };
 
+  const handleLogout = async () => {
+    await signOut();
+  };
+
   return (
     <Screen padded={false} contentGap="$0" safeAreaEdges={["top", "left", "right"]}>
-      <CustomerHeader title={t("navigation.profile")} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 }}>
         <YStack gap="$4">
           <YStack alignItems="center" gap="$1">
-            <XStack width="100%" height={44} justifyContent="flex-end" alignItems="center">
+            <XStack width="100%" height={44} justifyContent="space-between" alignItems="center">
+              <Pressable
+                onPress={handleLogout}
+                role="button"
+                aria-label={t("accessibility.logout")}
+                hitSlop={10}
+                style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+              >
+                <Ionicons name="exit-outline" size={28} color="#4F8266" />
+              </Pressable>
               <Pressable
                 onPress={() => navigation.navigate("ProfileSettings")}
                 role="button"

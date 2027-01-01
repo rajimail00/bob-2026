@@ -19,11 +19,13 @@ export function CustomBottomNavBar({ state }: CustomBottomNavBarProps) {
   const [isPostButtonVisible, setIsPostButtonVisible] = useState(false);
   const navigation = useNavigation<MainTabNavigationProp>();
 
-  // Auto-hide + button when navigating away from Post
+  // Auto-hide + button when on Post tab or away from Home/Orders/Profile tabs
   useFocusEffect(
     useCallback(() => {
-      const currentRouteName = state.routes[state.index]?.name;
-      if (currentRouteName !== "Post") {
+      const currentTab = state.routes[state.index]?.name;
+
+      // Hide + button if we're NOT on Home, Orders, or Profile tabs
+      if (currentTab !== "Home" && currentTab !== "Orders" && currentTab !== "Profile") {
         setIsPostButtonVisible(false);
       }
     }, [state])
@@ -44,6 +46,7 @@ export function CustomBottomNavBar({ state }: CustomBottomNavBarProps) {
   };
 
   const handlePostPress = () => {
+    setIsPostButtonVisible(false);
     navigation.navigate("Post");
   };
 
@@ -61,19 +64,23 @@ export function CustomBottomNavBar({ state }: CustomBottomNavBarProps) {
       alignItems="center"
       justifyContent="center"
       minHeight={72 + bottomPadding}
+      position="relative"
     >
-      {/* + Button - conditionally rendered above logo */}
+      {/* + Button - absolutely positioned above logo */}
       {isPostButtonVisible && (
         <Circle
           size={60}
           backgroundColor="$primary"
           alignItems="center"
           justifyContent="center"
-          marginBottom={-30}
-          zIndex={10}
+          zIndex={1000}
           onPress={handlePostPress}
           borderWidth={3}
           borderColor="white"
+          position="absolute"
+          bottom={120}
+          left="50%"
+          transform={[{ translateX: -30 }]}
         >
           <Ionicons name="add" size={32} color="white" />
         </Circle>
@@ -122,6 +129,7 @@ export function CustomBottomNavBar({ state }: CustomBottomNavBarProps) {
             justifyContent="center"
             borderWidth={3}
             borderColor="white"
+            position="relative"
           >
             <BobLogo size={50} />
           </Circle>

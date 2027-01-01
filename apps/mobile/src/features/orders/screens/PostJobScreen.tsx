@@ -22,7 +22,6 @@ import { useTranslation } from "react-i18next";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { XStack, YStack } from "tamagui";
 import { Button } from "@/components/ui/Button";
-import { CustomerHeader } from "@/components/layout/CustomerHeader";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { KeyboardScrollContext } from "@/components/ui/KeyboardScrollContext";
@@ -392,7 +391,6 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
   if (published) {
     return (
       <Screen padded={false} contentGap="$0" safeAreaEdges={["top", "left", "right"]}>
-        <CustomerHeader title={t("navigation.post")} />
         <YStack flex={1} padding="$4" alignItems="center" justifyContent="center" gap="$4">
           <Text variant="h2" textAlign="center">
             {t("postJob.successTitle")}
@@ -422,7 +420,6 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
       <LoadingState label={t("common.loading")} />
     ) : (
       <Screen padded={false} contentGap="$0" safeAreaEdges={["top", "left", "right"]}>
-        <CustomerHeader title={t("navigation.post")} />
         <LoadingState label={t("common.loading")} />
       </Screen>
     );
@@ -443,7 +440,6 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
-      {!isExistingJobMode ? <CustomerHeader title={t("navigation.post")} /> : null}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -482,15 +478,16 @@ export function PostJobScreen({ route }: PostJobScreenProps = {}) {
                   control={control}
                   name="categoryId"
                   render={({ field }) => (
-                    <XStack flexWrap="wrap" gap="$2">
+                    <XStack width="100%" flexWrap="wrap" gap="$1" justifyContent="space-between">
                       {(categoriesQuery.data ?? []).map((category) => (
-                        <CategoryTile
-                          key={category._id}
-                          category={category}
-                          label={category.name[locale] ?? category.name.en}
-                          isSelected={field.value === category._id}
-                          onPress={() => field.onChange(category._id)}
-                        />
+                        <YStack key={category._id} width="31%" minWidth={0}>
+                          <CategoryTile
+                            category={category}
+                            label={category.name[locale] ?? category.name.en}
+                            isSelected={field.value === category._id}
+                            onPress={() => field.onChange(category._id)}
+                          />
+                        </YStack>
                       ))}
                     </XStack>
                   )}
