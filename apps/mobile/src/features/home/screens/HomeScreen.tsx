@@ -10,7 +10,6 @@ import { XStack, YStack } from "tamagui";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { CustomerHeader } from "@/components/layout/CustomerHeader";
 import { PillTabs } from "@/components/ui/PillTabs";
 import { Screen } from "@/components/ui/Screen";
 import { Text } from "@/components/ui/Text";
@@ -275,8 +274,8 @@ export function HomeScreen({ navigation }: Props) {
 
   return (
     <Screen padded={false} contentGap="$0" safeAreaEdges={["top", "left", "right"]}>
-      <CustomerHeader title={t("navigation.home")} />
-      <YStack padding="$4" gap="$3">
+      {/* Navigation bar is now custom bottom nav bar - CustomerHeader removed */}
+      <YStack padding="$4" gap="$2">
         <Modal visible={isFocused && showLocationCard && location.status === "denied"} transparent animationType="fade" onRequestClose={() => setShowLocationCard(false)}>
           <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", padding: 24 }}>
           <Card padding="$4">
@@ -294,6 +293,9 @@ export function HomeScreen({ navigation }: Props) {
           </Card>
           </View>
         </Modal>
+        {/* KARTE/LISTE toggle - first content after status bar */}
+        <PillTabs options={[{ value: "map", label: t("home.map") }, { value: "list", label: t("home.list") }]} value={viewMode} onChange={setViewMode} />
+        {/* Search bar + Filter button */}
         <XStack gap="$2" alignItems="center">
           <YStack flex={1}><Input
           placeholder={t("home.searchLocation", { defaultValue: "Search location" })}
@@ -304,9 +306,9 @@ export function HomeScreen({ navigation }: Props) {
           rightElement={<Pressable onPress={() => void submitSearch()} accessibilityRole="button" accessibilityLabel={t("home.submitSearch")} style={{ padding: 10 }}>{isSearching ? <ActivityIndicator color="#4F8266" /> : <Ionicons name="search" size={20} color="#4F8266" />}</Pressable>}
           /></YStack>
           <XStack
-            width={44}
-            height={44}
-            borderRadius={12}
+            width={37}
+            height={37}
+            borderRadius="$pill"
             borderWidth={1.5}
             borderColor={activeFilterCount > 0 ? "$primary" : "$borderColor"}
             backgroundColor={activeFilterCount > 0 ? "$primary" : "$backgroundStrong"}
@@ -320,17 +322,6 @@ export function HomeScreen({ navigation }: Props) {
           </XStack>
         </XStack>
         {searchErrorKey ? <Text variant="small" color="$danger">{t(searchErrorKey)}</Text> : null}
-        <PillTabs options={[{ value: "map", label: t("home.map") }, { value: "list", label: t("home.list") }]} value={viewMode} onChange={setViewMode} />
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          <Pressable onPress={() => setChipCategory(null)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: chipCategory === null ? "#E6EFE9" : "#E5E7EB", backgroundColor: chipCategory === null ? "#E6EFE9" : "white" }}><Text color={chipCategory === null ? "$primary" : "$color"}>{t("common.all", { defaultValue: "All" })}</Text></Pressable>
-          {(visibleCategories ?? []).map((category) => {
-            const count = allJobs.filter((job) => job.categoryId._id === category._id).length;
-            const active = chipCategory === category._id;
-            const locale = i18n.language.slice(0, 2) as keyof typeof category.name;
-            return <Pressable key={category._id} onPress={() => setChipCategory(category._id)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: active ? "#E6EFE9" : "#E5E7EB", backgroundColor: active ? "#E6EFE9" : "white" }}><Text color={active ? "$primary" : "$color"}>{category.name[locale] ?? category.name.en} ({count})</Text></Pressable>;
-          })}
-        </ScrollView>
       </YStack>
 
       {jobsQuery.isLoading && !hasLoadedJobs && viewMode !== "map" ? (
